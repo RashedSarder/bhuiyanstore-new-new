@@ -197,6 +197,27 @@ export const monthCloseResultSchema = z.object({
 
 export type MonthCloseResult = z.infer<typeof monthCloseResultSchema>;
 
+/** D169: one row of the সেটআপ → মাস বন্ধ list (close state only; no engine run). */
+export const monthCloseRowSchema = z.object({
+  month: monthSchema,
+  status: z.enum(monthStatuses),
+  closedAt: z.string().nullable(),
+  closedByName: z.string().nullable(),
+  /** Why an open month can't be closed yet (an i18n key), or null. */
+  closeBlockedBy: z.string().nullable(),
+  canClose: z.boolean(),
+  canReopen: z.boolean(),
+});
+
+/** D169: every month from the go-live month through this month, newest first. */
+export const monthCloseListSchema = z.object({
+  cutoffDate: businessDateSchema.nullable(),
+  months: z.array(monthCloseRowSchema),
+});
+
+export type MonthCloseRow = z.infer<typeof monthCloseRowSchema>;
+export type MonthCloseList = z.infer<typeof monthCloseListSchema>;
+
 export const reportRangeSchema = z.object({ from: businessDateSchema, to: businessDateSchema });
 export type ReportRange = z.infer<typeof reportRangeSchema>;
 

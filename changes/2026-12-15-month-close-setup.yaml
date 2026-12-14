@@ -1,0 +1,32 @@
+id: 2026-12-15-month-close-setup
+reason: >-
+  Owner 2026-12-15 (D169): close and reopen months from the app. The per-company close was only
+  reachable through the API since D70, so no month was ever closed and every report recalculated
+  every month from go-live (more Vercel Active CPU each month).
+owners: [contracts, application, web, i18n, docs]
+changes:
+  - "packages/contracts: monthCloseRowSchema, monthCloseListSchema {cutoffDate, months}"
+  - "packages/application: listMonthCloses (period.close; months from the go-live month to this
+    month, newest first; status, closedAt, closedByName, closeBlockedBy via the existing
+    closeBlocker, canClose, canReopen = latest closed month only); no engine run"
+  - "apps/web: GET /api/v1/companies/:id/months; port/http/mock/query (useMonthCloses, keyed
+    under ledger so close/reopen refetch it); page masters/month-close in the সেটআপ hub with
+    confirm dialogs, using the existing useMonthCommand"
+  - "packages/i18n: nav.masters.monthClose, monthClose.*"
+  - "docs: D169, implementation status"
+affectedActionIds: [month.close, month.reopen]
+financialImpact: >-
+  None. Close and reopen use the existing closeMonth / reopenMonth unchanged; the list is read
+  only. Closing stores the engine's closing as the next month's opening, as before.
+backfill: none
+tests:
+  - apps/web navigation.test.ts (unchanged suite passes with the new সেটআপ tab)
+checks: >-
+  pnpm check:types, pnpm test (459 passed), prettier --check on changed files. Not run: eslint
+  (eslint-config-next cannot resolve next/dist/compiled/babel/eslint-parser in this install, for
+  every file), pnpm format:check repo-wide (fails on pre-existing changes/*.yaml), pnpm
+  test:integration, the page in a browser.
+knownGaps:
+  - no integration test for listMonthCloses yet
+rollout: deploy the app; nothing to migrate. Then close 2026-10 (Drinko group, master) and 2026-11
+recovery: revert the commit; closed months can be reopened from the same page before reverting

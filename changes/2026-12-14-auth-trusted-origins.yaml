@@ -1,0 +1,23 @@
+id: 2026-12-14-auth-trusted-origins
+reason: Sign-in on Vercel failed with INVALID_ORIGIN because Better Auth trusted only BETTER_AUTH_URL, while the app is also served from the deployment, branch and production vercel.app URLs (and any custom domain).
+owners: [auth, ops]
+changedDefinitionIds:
+  - packages/auth/src/auth.ts (trustedOrigins from BETTER_AUTH_URL, BETTER_AUTH_TRUSTED_ORIGINS, VERCEL_URL, VERCEL_BRANCH_URL, VERCEL_PROJECT_PRODUCTION_URL; localhost/127.0.0.1:3000 outside production)
+  - .env.example (BETTER_AUTH_TRUSTED_ORIGINS)
+affectedActionIds: [none]
+affectedResources: [none]
+affectedMetrics:
+  - none; no calculation changed
+affectedUi: [sign-in]
+schemaMigration: none
+backfill: not-applicable
+historicalPolicy: unchanged
+contractCompatibility: unchanged
+cacheAndProjectionPlan: unchanged
+securityReview: Only the project's own Vercel hostnames and explicitly configured origins are trusted; no wildcards. Localhost origins are added only when NODE_ENV is not production.
+knownGaps:
+  - Vercel system env vars must stay exposed (project default)
+tests:
+  - pnpm check (see run notes)
+rollout: deploy; set BETTER_AUTH_URL to the production domain and add any custom domain to BETTER_AUTH_TRUSTED_ORIGINS
+recovery: revert the commit

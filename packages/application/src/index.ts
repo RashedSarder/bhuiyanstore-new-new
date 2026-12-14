@@ -113,6 +113,7 @@ export { payloadHash, runIdempotent, type IdempotencyKey } from "./idempotency";
 export { changePassword, getMe } from "./me";
 export {
   closeMonth,
+  listMonthCloses,
   exportReport,
   getMonthView,
   getReport,
