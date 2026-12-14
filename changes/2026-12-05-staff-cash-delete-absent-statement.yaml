@@ -1,0 +1,31 @@
+id: 2026-12-05-staff-cash-delete-absent-statement
+reason: >-
+  Owner 2026-12-05 (D158): দৈনিক বিক্রয় হিসাব → ডিএসআরের অগ্রিম ও শর্ট needs a delete button that
+  reverses the entry where allowed; and the dashboard ডিএসআর ও কর্মীর ব্যালান্স → বিবরণী did not
+  list অনুপস্থিতি ফি.
+owners: [application, web, i18n, docs]
+changes:
+  - "apps/web: staff-cash-entry rows get মুছুন beside এডিট (same rule as Edit — Super Admin
+    always, Manager until হাতে জমা — plus payment.reverse; not on payroll- or sheet-owned rows);
+    it calls the existing reverse (POST money reverse), clears an open edit of that row"
+  - "packages/application: staff-ledger STAFF_KINDS also loads staffAbsent, so the staff run feeds
+    it to the engine, which already lists it with no balance change (D75)"
+  - "apps/web: দিনশেষে নগদ মিলানো showed the DSR + SR advance/short total under the label SR অগ্রিম
+    ও শর্ট. Owner 2026-12-06: the DSR part now sits inside ডিএসআরের খরচ (cost paid + advance + short
+    − repayment) and the row shows only এসআর অগ্রিম ও শর্ট (display only — the settlement inputs are
+    unchanged)"
+  - "packages/i18n: staffCash.deleteConfirm; dsr.cash.staffMoney removed (unused)"
+  - "docs: D158"
+affectedActionIds: []
+financialImpact: >-
+  Delete = the existing reverse: the row leaves the person's balance, the day's cash and every
+  hishab exactly as a reverse always did (status reversed, record and audit kept); server guards
+  unchanged (closed month, হাতে জমা for non-Super-Admin, payroll/sheet-owned rows refused). The
+  statement fix adds display lines only: staffAbsent moves no balance, so no balance, owesUs/weOwe,
+  payroll or dashboard figure changes. The cash-check split is a label change: জমা হওয়ার কথা is
+  unchanged.
+backfill: none
+tests:
+  - packages/application phase-g.integration.ts (D75 absent fee listed on বিবরণী, zero change)
+rollout: deploy the app; nothing to migrate
+recovery: revert the commit

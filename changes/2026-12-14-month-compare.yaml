@@ -1,0 +1,38 @@
+id: 2026-12-14-month-compare
+reason: >-
+  Owner 2026-12-14 (D168): the company panel needs a «Report compare by month» module showing the
+  selling reports of two months side by side. Owner accepted the recommended defaults (sales figures only, whole months with the running month marked incomplete, default last
+  month vs this month), then asked for its own sidebar module (Manager included) and month names
+  instead of «মাস ক / মাস খ».
+owners: [domain, contracts, application, web, i18n, docs]
+changes:
+  - "packages/domain: month-compare.ts — figureChange (খ − ক, % against |ক| to one place, null
+    when ক is zero), salesMoneyTotals, productSalesTotals (every SR's rows of a product added)"
+  - "packages/contracts: historyMonthCompareSchema {a, b (month, from, to, complete),
+    cutoffDate, totals, products, srs}"
+  - "packages/application: getMonthCompare (sale.view; refuses a future month; both months'
+    srProductSales from rangeRun; profit only with cost + profit view)"
+  - "apps/web: GET /api/v1/companies/:id/history/month-compare?a&b; port/http/mock/query
+    (useHistoryMonthCompare, keyed under dsrDay so posting a sheet refetches); মাস তুলনা
+    page at reports/month-compare, its own hub after হিস্ট্রি with a compare icon (two
+    MonthPickers, change tiles, totals / product / SR tables labelled by month name, print)"
+  - "packages/i18n: nav.compare, monthCompare.*"
+  - "docs: D168, implementation status"
+affectedActionIds: []
+financialImpact: >-
+  None. Read model only: both months use the same srProductSales rows as History → ডিএসআর শিট;
+  the integration test checks month খ's SR totals equal that page's totals. Nothing is posted or
+  stored.
+backfill: none
+tests:
+  - packages/domain month-compare.test.ts (figureChange signs, zero base, quantities; product and
+    money totals)
+  - packages/application order-target-sr-month.integration.ts (D168 compare vs ডিএসআর শিট; zero
+    base; reversed months; future month refused)
+  - apps/web navigation.test.ts (hub order Alt+1…9; Manager sees reports/month-compare)
+checks: >-
+  pnpm check:types, pnpm test (459 passed), pnpm test:integration order-target-sr-month (9
+  passed), prettier --check and eslint on changed files. Not run: pnpm format:check / pnpm lint
+  repo-wide (fail on pre-existing files), the page in a browser.
+rollout: deploy the app; nothing to migrate
+recovery: revert the commit

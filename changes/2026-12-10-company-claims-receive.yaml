@@ -1,0 +1,50 @@
+id: 2026-12-10-company-claims-receive
+reason: >-
+  Owner 2026-12-10 (D164): (1) a company incentive or damage entered on কোম্পানিতে জমা must stay
+  pending until received; a new কোম্পানির হিসাব page receives it partially or fully on a date, with
+  a date-wise table, and only received money is usable on orders; received incentive is extra
+  money and joins the মাসিক সারসংক্ষেপ নিট লাভ. (2) Shareholders split the মাসিক সারসংক্ষেপ নিট লাভ
+  (all monthly costs taken off), not the dashboard figure. Owner answers: pending = money incentive,
+  ড্যামেজ জমা, পুরোনো ড্যামেজ (rebate unchanged); receive from the type's total pending; already
+  used amounts count as received, unused ones pending; shareholder rule for all months.
+owners: [domain, database, contracts, application, web, i18n, docs]
+changes:
+  - "packages/domain: MoneyKindEffect.claim; companyIncentive / companyDamage are claims (no balance);
+    new kinds companyIncentiveReceipt / companyDamageReceipt (company incentive / damage);
+    companyRefunds input gains claim (ড্যামেজ জমা) — pieces leave, money pending; company entries
+    gain pending and kinds incentiveReceived / damageReceived; companyPayable gains
+    incentiveClaims, damageClaims, damageDeposited; companyClaimLedger (company-claims.ts);
+    monthNetProfit takes incentive income; monthKhorochTotal"
+  - "packages/database: migration 20261210010000_company_claim_receipts adds the two receipt kinds
+    to the money_entry_kind CHECK (no data change)"
+  - "packages/contracts: receipt kinds (payment.post); companyClaimsSchema; monthly summary
+    incentiveIncome"
+  - "packages/application: getCompanyClaims + assertClaimsCovered guard on claim/receipt writes and
+    ড্যামেজ জমা reverse; receipts follow the page-entry rules; ledger marks damageDeposit as claim;
+    dashboard মোট ড্যামেজ uses damageDeposited; monthlySummaryOf adds received incentive;
+    Company Hishab figures use the মাসিক সারসংক্ষেপ (profit + income, monthKhorochTotal)"
+  - "apps/web: finance/claims page (Manager too), GET company-claims route, data port/query;
+    মাসিক সারসংক্ষেপ shows প্রাপ্ত ইনসেনটিভ; hints on কোম্পানিতে জমা and পুরোনো ড্যামেজ"
+  - "packages/i18n: receive page, pending/received statement lines, hints, validation"
+  - "docs: D164"
+affectedActionIds: []
+financialImpact: >-
+  From deploy, a money incentive, ড্যামেজ জমা or পুরোনো ড্যামেজ no longer lowers what we owe the
+  company or raises the damage/incentive part until received. Live data (2026-12-10): Fresh Group's
+  one money incentive of 17,751 (never used on an order) becomes pending, so its incentive part
+  drops by 17,751 and its company balance rises by 17,751 until it is received; no other company
+  has such entries. মাসিক সারসংক্ষেপ নিট লাভ rises by incentive received; Company Hishab / master
+  shareholder profit for every month now equals the মাসিক সারসংক্ষেপ নিট লাভ − 2% দান (paid partner
+  payouts are not rewritten). Dashboard figures are unchanged.
+backfill: none (no already-used claim exists in live data)
+tests:
+  - "packages/domain company-claims.test.ts (pending ledger, short detection, নিট লাভ with income)"
+  - "packages/domain company-ledger / compute-month / cash-book / damaged-stock tests (claims pending,
+    receipts move the balance, same-day order funding, damage-case refund still received)"
+  - "packages/application fixed-roles.integration.ts (D163/D164 pending, receipt guard, balances,
+    মাসিক সারসংক্ষেপ income)"
+  - "apps/web navigation.test.ts (receive tab; Manager sees it)"
+rollout: pnpm db:migrate, then deploy the app
+recovery: >-
+  Revert the commit; before restoring the old constraint, delete any companyIncentiveReceipt /
+  companyDamageReceipt rows.

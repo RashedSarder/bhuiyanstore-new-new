@@ -1,0 +1,14 @@
+id: 2026-12-13-static-company-pages
+reason: >-
+  Owner 2026-12-13 — Vercel Hobby Fluid Active CPU at 3h35m of 4h in 30 days. Every
+  /c/[companyId] page was server-rendered on each visit although its HTML holds no user data.
+owners: [web]
+changes:
+  - apps/web — c/[companyId]/layout.tsx — empty generateStaticParams, so each path is rendered
+    once on first visit and then served from the CDN (59 routes ƒ → ● in the build table)
+backfill: none
+rollout: deploy; no migration, no env change. /api/v1 handlers still use server CPU.
+checks: >-
+  pnpm build passes (one earlier run crashed in "Collecting page data" with Windows exit
+  3221226505, one timed out; the next run passed). Local next start: first request MISS, repeat
+  HIT, s-maxage=31536000. prettier clean on the changed file. CPU saving on Vercel not measured.

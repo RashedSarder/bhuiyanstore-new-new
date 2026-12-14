@@ -1,0 +1,20 @@
+id: 2026-12-08-dashboard-targets-past-period
+reason: >-
+  Owner 2026-12-08 — dashboard গত মাস showed «অর্ডার টার্গেট সেট করুন» instead of that month's
+  order target, because the widgets always showed today's live targets (D156). Show the targets
+  of the selected past period (D161; owner chose overlap, whole-window progress, pinned max two).
+owners: [web, i18n]
+changes:
+  - apps/web — features/targets/range-targets.ts (isPastRange, targetsForRange) + test;
+    dashboard-targets.tsx takes range and today, loads the ended list only for a past range,
+    «মেয়াদ শেষ» badge, ended card opens History → টার্গেট (company.manage) or no link;
+    dashboard-page.tsx passes range and today; queries.ts useEndedOrderTargets gets enabled
+  - packages/i18n — target.dashboard.nonePast
+  - docs/decisions.md — D161
+backfill: none
+rollout: deploy; no migration, no API change.
+checks: >-
+  range-targets.test.ts 5 pass; web typecheck pass; eslint clean on changed files (one
+  pre-existing warning in dashboard-page.tsx); prettier clean on changed files. Production data
+  read-only: one pinned target (Pusti T.K. Group, overall, 2026-11-01 → 2026-11-30) — shown for
+  গত মাস after this change. Not run — UI in a browser.

@@ -1,0 +1,39 @@
+id: 2026-12-05-target-end-dsr-sr-month
+reason: >-
+  Owner 2026-12-05 (D156): an order target must not stay active after its end date; it moves to
+  History → টার্গেট and shows only the balance of its own start–end range. (D157): History →
+  ডিএসআর শিট becomes SR cards with a year + month filter and a per-SR product table (সামারি,
+  ফেরত, বিক্রি, ড্যামেজ in কার্টন/পিস with taka under; কমিশন, প্রফিট); the sheet delete button is
+  not needed there.
+owners: [domain, contracts, application, web, i18n, docs]
+changes:
+  - "packages/domain: srProductSales(days) — DSR lines by sheet-owner SR (D154) × product, each
+    day's group through salesProfit and rounded like the dashboard rows, then summed; shared
+    personProfitLine helper for profitLinesByPerson"
+  - "packages/contracts: historyDsrSrMonthSchema (srs → totals + products with pieces and taka;
+    salesProfit optional)"
+  - "packages/application: getDsrSrMonth (sale.view; profit with inventory.cost_view +
+    report.profit_view; future month empty). order-targets: live = active and endDate ≥ today for
+    the list, dashboard and pin count; `ended` lists past-end or archived targets; create/update
+    refuse a past end date; update refuses an ended target"
+  - "apps/web: GET history/dsr-sr-month route; order-targets GET takes ended=1; port/http/mock,
+    useHistoryDsrSrMonth, useEndedOrderTargets; History → ডিএসআর শিট page = DsrSrMonthHistory
+    (old sheet list and reverse button removed from it); History → টার্গেট shows ended targets
+    with TargetProgressBlock above the change log; target form checks past end date"
+  - "packages/i18n: history.srMonth.*, target.history.ended*, validation.target.ended / endPast;
+    target.description mentions the window and the move to History"
+  - "docs: D156, D157"
+affectedActionIds: []
+financialImpact: >-
+  None. Targets are display only (no money or stock points at them) and their progress formula is
+  unchanged (orders inside the window). The DSR history page regroups the same posted lines the
+  dashboard SR table uses; no stored figure, card, company hishab or partner share changes. A
+  posted sheet can still be reversed from দৈনিক বিক্রয় হিসাব; only the History list lost its button.
+backfill: none
+tests:
+  - packages/domain compute-month.test.ts (D157: SR × product sums; per-SR totals = dashboard bySr)
+  - packages/application order-target-sr-month.integration.ts (D156 window-only progress after the
+    end, live/ended/pin lists, past end date and ended edit refused; D157 month figures, empty
+    and future months)
+rollout: deploy the app; nothing to migrate
+recovery: revert the commit

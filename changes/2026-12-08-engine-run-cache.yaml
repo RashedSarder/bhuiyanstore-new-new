@@ -1,0 +1,23 @@
+id: 2026-12-08-engine-run-cache
+reason: >-
+  Owner 2026-12-08 — Vercel Hobby Fluid Active CPU at 3h05m of 4h in 30 days. Almost every API
+  read replays the month engine from the cutoff (no month closed yet), ~100–230 ms CPU per run.
+  Cut that CPU without changing any figure (T20).
+owners: [application]
+changes:
+  - packages/application — new engine-cache.ts — computeMonth memo by input content hash; range
+    input + output reused while a row fingerprint (count + hash of id/xmin per source table) of
+    everything rangeInput reads is unchanged; root client only (never inside a write
+    transaction); copies handed out; LRU 24 per level; BSD_ENGINE_CACHE=off disables
+  - packages/application — ledger.ts runLedger / runLedgerMonths / rangeRun call the cache
+    (rangeRequest helper); rangeInput doc names the fingerprint rule
+  - packages/application — engine-cache.test.ts (key, copies, recalculation, off switch, tx path)
+  - docs/decisions.md — T20
+backfill: none
+rollout: deploy; no migration, no env change (cache on by default).
+checks: >-
+  engine-snapshot on production data before vs after: byte-identical. CPU probe on production
+  data: repeat runLedger 123→10 ms, 215→6 ms, 23→0 ms; wall 520→175 ms. pnpm check:types pass;
+  pnpm test 428 pass; prettier and eslint clean on changed files (pnpm format:check and pnpm lint
+  already fail on clean HEAD in other files). pnpm test:integration 15 files, 132 tests pass
+  (5 files re-run alone after worker spawn errors on Windows). pnpm build compiles.

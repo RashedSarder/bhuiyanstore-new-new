@@ -1,0 +1,48 @@
+id: 2026-12-01-batch-rate-change
+reason: >-
+  Owner 2026-12-01 (D152) — editing a batch's ক্রয়/বিক্রয় মূল্য on the 29th's দৈনিক বিক্রয় হিসাব
+  overwrote the batch row in place and the 30th still showed the old rate. A rate change must
+  apply to every piece still in stock from that day, keep the old rate for pieces already sold,
+  and keep the old rate in a batch history: a changed rate archives the batch and opens the next
+  one. Super Admin only; রেট এডিট on গুদামের মজুদ; History → ব্যাচ ইতিহাস with pagination.
+owners: [domain, contracts, application, database, web, i18n, docs]
+changes:
+  - packages/domain — month/batches.ts rebatch (end-of-day move of the old batch's remaining
+    pieces, a deficit too, into the new batch at its rate; renamed in place when untouched so FIFO
+    order holds); compute-month applies ProductDayInput.batchRateChanges after the day's lines and
+    deposits; batch-lots.ts transferBatchDue (paid / free due follows the chain); unit tests
+  - packages/database — product_batch.replaces_batch_id (unique, self FK NO ACTION),
+    effective_from, archived_on, archived_at; source CHECK adds rateChange; consistency CHECKs;
+    migration 20261201010000_batch_rate_change (additive, no backfill)
+  - packages/contracts — batches.ts: batchRateChangeRequest / Result, batchHistory schemas
+  - packages/application — batches.ts: changeBatchRate (Super Admin, refuses later-dated use,
+    archived / not-started / negative), batchForPrices replaces useBatchPrices (no in-place
+    price writes), batchOf(on) date checks, rateChanges, batchSuccessors, batchDueDetail transfers,
+    productLots hides archived / not-yet-started batches, orderBatch never joins an archived
+    batch; ledger feeds batchRateChanges to the engine; stock guards resolve a same-day archived
+    batch through its replacement; daily.ts receipts / floor damage / DSR sheet use the new rules
+    (a re-saved line keeps its stored prices); batch-history.ts getBatchHistory +
+    changeBatchRateToday; scripts/engine-snapshot.ts (read-only before/after engine dump)
+  - apps/web — API GET batch-history/[productId], POST batches/[batchId]/rate; গুদামের মজুদ রেট
+    এডিট dialog (Super Admin, today's view, named batches); History → ব্যাচ ইতিহাস (product cards
+    → batch table, status, rate, period, stock / undelivered / sold, pager); rate-change hints on
+    দৈনিক বিক্রয় হিসাব samari form and মাল গ্রহণ
+  - packages/i18n — batch.rate.*, batchHistory.*, validation.batch.*, nav.history.batches
+  - docs — D152
+affectedActionIds: []
+financialImpact: >-
+  Existing figures do not move: the engine reads every sale and receipt at the price stored on its
+  own line, existing batches are not archived, and without a rate change the engine path is
+  unchanged (verified by a before/after engine snapshot of all companies on a copy of production
+  data). From now on a rate edit archives the batch and opens a new one: stock left at the end of
+  the change day is valued at the new rate (stock value, closing capital); sales before the change,
+  including other SR sheets of the same day, keep their own rate. Rates already overwritten in
+  place before this change cannot be restored.
+backfill: none
+tests: []
+rollout: >-
+  apply migration 20261201010000_batch_rate_change (pnpm db:migrate) before deploying the app
+recovery: >-
+  revert the commit. If rate changes were already made, rolling back the migration loses the link
+  between archived and new batches (the new batches stay as ordinary batches and the engine stops
+  moving stock into them), so restore from a backup instead of dropping the columns.

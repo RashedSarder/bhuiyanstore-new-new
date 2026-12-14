@@ -1,0 +1,44 @@
+id: 2026-12-09-old-damage-staff-statement
+reason: >-
+  Owner 2026-12-09 (D163): (1) কোম্পানির হিসাব needs a page to enter old damage amounts by date
+  (date and amount only), listed with the «ড্যামেজ» label and added to the damage money the company
+  owes us; owner answers: it raises both ড্যামেজ ব্যালান্স and কোম্পানিতে জমা (like a damage money
+  return), Super Admin and Manager enter it. (2) The dashboard ডিএসআর ও কর্মীর ব্যালান্স → বিবরণী
+  was not user friendly (bucket matrix); owner: only one table showing what each entry did to
+  আমাদের পাওনা, no আমাদের দেনা column (it looked stuck at last month's unpaid salary), and one row
+  under it: salary − absent fee − আমাদের পাওনা = পাবে (range-end month).
+owners: [domain, database, contracts, application, web, i18n, docs]
+changes:
+  - "packages/domain: money kind companyDamage (company: damage) — lowers companyPayable, raises the
+    damage fund and companyPayable.damageRefunds, counts as same-day pending damage for order funding;
+    company entry kind damage (statement debit). staffNet + staffStatementView (staff-statement.ts);
+    salaryPreview (payroll.ts); the engine's staff owesUs/weOwe now use staffNet."
+  - "packages/database: migration 20261209010000_company_damage adds companyDamage to the
+    money_entry_kind CHECK (no data change)"
+  - "packages/contracts: companyDamage kind (payment.post); staff statement gains per-line owesUs and
+    its change, opening/added/cleared totals and a nullable salary preview"
+  - "packages/application: companyDamage follows the page-entry rules (no sheet, no হাতে জমা lock,
+    DSR refused, kind fixed on correct, deletable); getStaffStatement fills the new fields;
+    staffMonthSalary (payroll.ts) feeds the salary row (distributor, compensation.view, not
+    Manager/DSR)"
+  - "apps/web: কোম্পানির হিসাব → পুরোনো ড্যামেজ page (finance/old-damage, Manager too); বিবরণী dialog
+    is one table (no আমাদের দেনা column) with the salary row under it"
+  - "packages/i18n: old damage page, company statement line, statement wording and explanations"
+  - "docs: D163"
+affectedActionIds: []
+financialImpact: >-
+  Existing hishab unchanged: no stored entry is rewritten. New পুরোনো ড্যামেজ rows lower what we owe
+  the company and raise ড্যামেজ ব্যালান্স by their amount (dashboard মোট ড্যামেজ includes them via
+  damageRefunds); no cash, cash book, stock, damage lot, profit or partner share effect. The বিবরণী
+  only regroups engine balances (owesUs/weOwe formula unchanged, now one helper); its salary row is
+  a preview with the payroll rules and posts nothing.
+backfill: none
+tests:
+  - "packages/domain company-ledger.test.ts (D163 companyDamage: damage part, balance, same-day order
+    funding, statement line, no cash/profit)"
+  - "packages/domain staff-statement.test.ts (staffNet, per-line পাওনা and totals, salaryPreview)"
+  - "packages/application fixed-roles.integration.ts (D163 পুরোনো ড্যামেজ posting rules and balances)"
+  - "apps/web navigation.test.ts (পুরোনো ড্যামেজ tab; Manager sees it)"
+rollout: pnpm db:migrate (already applied 2026-12-09), then deploy the app
+recovery: >-
+  Revert the commit; before restoring the old constraint, delete or reverse any companyDamage rows.

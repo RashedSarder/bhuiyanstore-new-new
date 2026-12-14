@@ -1,0 +1,25 @@
+id: 2026-12-06-dashboard-sr-products
+reason: >-
+  Owner 2026-12-06 (D160): the dashboard এসআর অনুযায়ী table needs an eye action that shows the SR's
+  details table from History → ডিএসআর শিট.
+owners: [contracts, application, web, i18n, docs]
+changes:
+  - "packages/contracts: historyDsrSrRangeSchema {from, to, srs} (reuses the D157 SR sales rows)"
+  - "packages/application: getDsrSrMonth's body moved to srSales(access, from, to); new
+    getDsrSrRange (sale.view, parseReportRange)"
+  - "apps/web: GET /api/v1/companies/:id/history/dsr-sr-range?from&to; port/http/mock/query
+    (useHistoryDsrSrRange, fetched only while the dialog is open); SrProductsTable exported with a
+    period label; dashboard BySrTable gets a 👁 column (print-hidden) and SrProductsDialog"
+  - "packages/i18n: dashboard.bySr.view"
+  - "docs: D160"
+affectedActionIds: []
+financialImpact: >-
+  None. Read model only: the dialog shows the same srProductSales figures as History → ডিএসআর শিট
+  for the dashboard's period; the integration test checks each SR's totals equal the dashboard SR
+  row.
+backfill: none
+tests:
+  - packages/application order-target-sr-month.integration.ts (D160 range only; totals = dashboard
+    bySr)
+rollout: deploy the app; nothing to migrate
+recovery: revert the commit

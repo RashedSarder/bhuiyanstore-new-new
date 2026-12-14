@@ -1,0 +1,33 @@
+id: 2026-12-06-payroll-attendance-bonus
+reason: >-
+  Owner 2026-12-06 (D159): বেতন পরিশোধ needs a হাজিরা বোনাস field for staff with no absent fee that
+  month; the amount is added to the salary, leaves our cash, and বেতন ইতিহাস must show it. Owner
+  chose that the bonus is never taken for advance/loan/shortage recovery.
+owners: [domain, database, contracts, application, web, i18n, docs]
+changes:
+  - "packages/domain: payableWithBonus, cashPayWithBonus (payroll.ts) + unit test"
+  - "packages/database: payroll_line.attendance_bonus NUMERIC(20,2) default 0, CHECK ≥ 0 (migration
+    20261206010000_payroll_attendance_bonus)"
+  - "packages/contracts: payrollTransitionRequest.attendanceBonus; payrollLine.attendanceBonus;
+    salaryHistoryRow.attendanceBonus and totals.attendanceBonus"
+  - "packages/application: payStaff refuses a bonus when the month has an absent fee, posts accrual
+    = salary − absent + bonus, recovery capped at salary − absent, salaryPaid includes the bonus,
+    stores it on the line; payroll view and বেতন ইতিহাস derive absent = salary + bonus − accrual"
+  - "apps/web: Pay Now dialog হাজিরা বোনাস field (numbers only, hidden with an absent fee) with a live
+    ক্যাশ পাবে; বেতন ইতিহাস column, total tile and breakdown line"
+  - "packages/i18n: payroll.attendanceBonus(+Hint), salaryHistory.col.attendanceBonus,
+    validation.payroll.bonusWithAbsent"
+  - "docs: D159"
+affectedActionIds: []
+financialImpact: >-
+  For a person paid with a bonus: salary accrual, ক্যাশ পাবে, cash out (salaryPaid), ডিএসআর খরচ
+  (বেতনসহ) and মাসিক সারসংক্ষেপ salary khoroch each rise by the bonus; the staff balance still ends
+  at 0 (accrual and payment both include it); recovery is unchanged. Existing payroll lines get
+  bonus 0, so no past figure changes.
+backfill: none (column default 0)
+tests:
+  - packages/domain staff-accounts.test.ts (D159 bonus never recovered)
+  - packages/application phase-g.integration.ts (D159 refused with absent fee; cash 7,500 = 10,500 −
+    3,500 + 500; history payable 11,000; summary khoroch 11,000; reverse restores)
+rollout: pnpm db:migrate, then deploy the app
+recovery: revert the commit; the column can stay (default 0) or be dropped

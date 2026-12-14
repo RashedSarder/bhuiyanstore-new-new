@@ -1,0 +1,42 @@
+id: 2026-12-08-absent-day-audit-summary-lines
+reason: >-
+  Owner 2026-12-08 (D162): (1) অনুপস্থিতি ফি on ডিএসআরের অগ্রিম ও শর্ট picks হাফ ডে / ফুল ডে and
+  fills the amount from the person's salary; (2) মাসিক সারসংক্ষেপ shows গোডাউন ভাড়া, গ্যারেজ ভাড়া,
+  বিদ্যুৎ বিল apart from অপারেটিং খরচ; (3) new বেতন ও খরচ → অডিট page (date, reason, amount) that
+  comes off that month's নিট লাভ and shows as its own line. Owner answers: ÷ days of the month,
+  amount editable, old daily-sheet rows of those categories split too, dashboard অপারেটিং খরচ
+  unchanged but links to মাসিক সারসংক্ষেপ, অডিট net profit only, Manager and Super Admin enter it.
+owners: [domain, database, contracts, application, web, i18n, docs]
+changes:
+  - "packages/domain: absentDayFee (payroll.ts); money kind auditExpense (monthlyExpense effect);
+    monthKhoroch takes separate category ids and returns categories + audit, monthNetProfit
+    subtracts them; DaySummary.monthlyExpenses includes auditExpense (left out of হাতে জমা)"
+  - "packages/database: migration 20261208010000_audit_expense adds auditExpense to the
+    money_entry_kind CHECK (no data change)"
+  - "packages/contracts: auditExpense kind (payment.post); money entry post request + response
+    note (≤200; required for auditExpense); absentDayParts + absentFeeSchema; monthlySummary
+    monthlyCosts[] + audit; History → খরচ group lists auditExpense"
+  - "packages/application: auditExpense follows the মাসিক খরচ rules (no sheet, no হাতে জমা lock,
+    DSR refused, kind fixed on correct, deletable); note stored and returned; getMonthlySummary
+    splits monthly categories and অডিট; getAbsentFee (compensation.view)"
+  - "apps/web: GET /api/v1/companies/:id/absent-fee; staff cash card হাফ ডে / ফুল ডে select with
+    auto amount + hint; monthly summary tiles and lines (?month= param); dashboard অপারেটিং খরচ
+    card links to মাসিক সারসংক্ষেপ; বেতন ও খরচ → অডিট page (Manager sees it too)"
+  - "packages/i18n: absent part, audit page, summary and validation keys"
+  - "docs: D162"
+affectedActionIds: []
+financialImpact: >-
+  Existing hishab unchanged: no stored entry is rewritten. Absent fee: only a suggested amount, the
+  payroll rule (salary − absent fee) is the same. মাসিক সারসংক্ষেপ: amounts only move out of
+  অপারেটিং খরচ into their own lines; নিট লাভ, dashboard figures and partner shares are the same.
+  New অডিট rows lower that month's অপারেটিং খরচ (dashboard), নিট প্রফিট and partner shares like a
+  মাসিক খরচ, never cash left, হাতে জমা, approvals or the cash book.
+backfill: none
+tests:
+  - packages/domain capital-summary.test.ts (D162 monthKhoroch lines; absentDayFee by month length)
+  - packages/application fixed-roles.integration.ts (D162 অডিট posting rules and dashboard effect,
+    monthly summary lines, absent fee lookup)
+  - apps/web navigation.test.ts (অডিট tab; Manager sees it)
+rollout: pnpm db:migrate, then deploy the app
+recovery: >-
+  Revert the commit; before restoring the old constraint, move or reverse any auditExpense rows.

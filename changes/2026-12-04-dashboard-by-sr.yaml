@@ -1,0 +1,28 @@
+id: 2026-12-04-dashboard-by-sr
+reason: >-
+  Owner 2026-12-04 (D154): the company dashboard has DSR-wise sales; add the same table by SR
+  (the sheet owner, D122) right under it. Same day: every dashboard table gets a মোট row.
+owners: [domain, contracts, application, web, i18n, docs]
+changes:
+  - "packages/domain: DsrLineInput / PersonDayResult carry optional srId (copied only);
+    DaySummary.bySr groups the same profit lines by srId (else the line's DSR)"
+  - "packages/contracts: srDayRowSchema; dashboardSummary gains bySr"
+  - "packages/application: ledger passes the sheet owner as srId; dashboard summary sums bySr
+    over the range (salesProfit with cost + profit view); master panel sends bySr: []"
+  - "apps/web: «এসআর অনুযায়ী» section under «ডিএসআর অনুযায়ী»; DSR and SR tables share one
+    table component"
+  - "packages/i18n: dashboard.section.bySr"
+  - "apps/web: মোট (total) footer row under the ডিএসআর / এসআর / ড্যামেজ লট tables (Σ of the rows via
+    sumAmounts; damage lots total only the taka, rates and pieces of different products do not add)"
+  - "packages/application: sales by product report totals ফেরত টাকা too (rows' sum; also in its export)"
+  - "docs: D154"
+affectedActionIds: []
+financialImpact: >-
+  None. A display-only regrouping of the same posted DSR lines; srId is never read by any
+  calculation. Column totals equal the DSR table; no stored figure, card, company hishab or
+  partner share changes.
+backfill: none
+tests:
+  - packages/domain compute-month.test.ts (D154: split by SR, legacy fallback, totals = byDsr)
+rollout: deploy the app; nothing to migrate
+recovery: revert the commit

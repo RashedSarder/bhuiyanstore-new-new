@@ -1,0 +1,12 @@
+summary: >
+  Dashboard হাতে জমা showed the whole month as পেন্ডিং as soon as one day was unapproved.
+  It now shows only the amount still pending, with the approved total in small text under it.
+impact:
+  packages/contracts: cashInHandHandover gains approvedAmount and pendingAmount (default 0.00).
+  packages/application: >-
+    dashboardOf sums cashInHand per day; a day is approved only when every posted sheet that
+    day is approved; pending = cashInHand minus approved.
+  packages/i18n: dashboard.card.cashInHandApproved.
+  apps/web: chainCards shows pendingAmount while status is pending, approved total as hint.
+backfill: none
+rollout: deploy; reload the dashboard for a multi-day range

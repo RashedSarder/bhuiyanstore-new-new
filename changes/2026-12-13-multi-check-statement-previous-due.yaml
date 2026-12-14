@@ -1,0 +1,59 @@
+id: 2026-12-13-multi-check-statement-previous-due
+reason: >-
+  Owner 2026-12-13 (D165–D167): (1) History → Order needs «চেক যোগ করুন» beside পেমেন্ট বদলান so
+  one order can be split over several cheques: the new cheque's amount comes off the earlier
+  cheque's share (owner: no multi-select on the order form). (2) কোম্পানির হিসাব statement must
+  show every transaction with the company: cheque-paid orders and every cheque repayment were
+  missing; owner asked for a separate মোট দেনা column (cash + cheque). (3) পূর্ববর্তী বাকি needs a
+  পরিশোধ form and table showing the month's net profit it comes from; the master table ends with
+  ডিস্ট্রিবিউটর ওপেনিং খরচ and পরিশোধ columns; other পরিশোধ UI removed. Owner accepted the
+  recommended defaults (edit every share, default from the last cheque; cheque orders only;
+  balance stays separate; opening = open at month start; cap at the month's profit left; lock
+  once partners are paid).
+owners: [domain, database, contracts, application, web, i18n, docs]
+changes:
+  - "packages/database: company_check_shift (signed, dated share moves between cheques);
+    migration 20261213010000_company_check_shift"
+  - "packages/domain: checkLedger shiftIn/shiftOut; checkShifts (wanted shares → signed shifts);
+    engine carries companyCheckDue (opening/closing) and month checkDueOpening/checkOrders/
+    checkPayments/checkDueClosing; cheque-paid orders and companyCheckPayment become company
+    entries (order with fromCheck, checkPayment); companyStatement gains check, checkDue,
+    totalOwed; previousDuePayable, previousDueOpeningAt"
+  - "packages/contracts: cheque line kinds shiftIn/shiftOut; orderCheckShares(+Request);
+    history date summary checkEntryIds; previousDue paid/total, list payments,
+    previousDueMonth; master year previousDueOpening"
+  - "packages/application: cheque dues = charges + shifts − payments everywhere;
+    getOrderCheckShares / setOrderCheckShares; পেমেন্ট বদলান reverses shifts then checks every
+    touched cheque; split-order single-line reverse refused; History cards count shifted cheques;
+    ledger fills companyCheckDue for month-close snapshots stored before D166; company-account
+    report columns orderCheck/checkDue/totalOwed; previous due month info, payment cap and
+    partner-paid lock, cancelPreviousDueReduction, delete refused with payments, master year
+    opening"
+  - "apps/web: check-shares route + OrderCheckSharesAction dialog on History → অর্ডার; cheque
+    records show moves; statement columns, summary cards, print widths; previous-dues month and
+    reduction cancel routes; পূর্ববর্তী বাকি page (totals, পরিশোধ form, পরিশোধের তালিকা); master
+    table columns; PreviousDueApplyForm removed from অংশীদারদের পেমেন্ট"
+  - "packages/i18n: cheque share, statement and পরিশোধ texts"
+  - "docs: D165–D167, implementation status"
+affectedActionIds: []
+financialImpact: >-
+  (1) Moving part of a cheque order's bill between cheques changes only those cheques' dues; the
+  order's total cheque due, companyPayable, কোম্পানিতে জমা and profit are unchanged. Existing
+  cheque orders are unchanged (no shifts until someone adds a cheque). (2) Statement only: cheque
+  lines and the চেক বাকি / মোট দেনা columns are display; কোম্পানির ব্যালান্স, cash book and profit
+  are unchanged. (3) A পরিশোধ is the existing D128 reduction (same effect on distributable
+  profit); new pays are capped at the month's net profit left and refused after partners are paid;
+  existing reductions are kept and shown as পরিশোধ. Paid partner snapshots are never rewritten.
+backfill: none
+tests:
+  - "packages/domain company-check.test.ts (shift ledger, checkShifts)"
+  - "packages/domain month/company-check-order.test.ts (cheque order + repayment statement lines,
+    চেক বাকি, মোট দেনা, closing cheque due)"
+  - "packages/domain company-hishab.test.ts (previousDuePayable, previousDueOpeningAt)"
+  - "packages/application company-hishab.integration.ts (profit cap, month info, payment list,
+    opening column, delete refused, cancel)"
+  - "pnpm check:types, pnpm test (unit)"
+rollout: pnpm db:migrate (applies 20261213010000_company_check_shift), then deploy the app
+recovery: >-
+  Revert the commit; if any company_check_shift rows exist, first bring those orders back to one
+  cheque with পেমেন্ট বদলান (or delete the shift rows), then drop company_check_shift.

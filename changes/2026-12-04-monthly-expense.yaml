@@ -1,0 +1,37 @@
+id: 2026-12-04-monthly-expense
+reason: >-
+  Owner 2026-12-04 (D155): গোডাউন ভাড়া, গ্যারেজ ভাড়া and বিদ্যুৎ বিল leave দৈনিক বিক্রয় হিসাব for a
+  new বেতন ও খরচ → মাসিক খরচ page. They come off নিট প্রফিট, not the day's হাতে জমা.
+owners: [database, domain, contracts, application, web, i18n, docs]
+changes:
+  - "packages/database: expense_category.kind (daily | monthly, default daily); migration marks the
+    three categories monthly by name; money_entry_kind gains monthlyExpense and the missing
+    companyCheckPayment (D129)"
+  - "packages/domain: money kind monthlyExpense (cash 0, expense category); DaySummary.monthlyExpenses;
+    dashboardTotals takes monthlyExpenses and leaves it out of হাতে জমা only"
+  - "packages/contracts: expenseCategoryKinds, category kind; monthlyExpense kind (payment.post,
+    category required); History → খরচ group lists it"
+  - "packages/application: monthlyExpense needs a monthly category and no sheet; expense refuses a
+    monthly category on post; no হাতে জমা lock for monthlyExpense; DSR login forbidden; delete
+    allowed (D123 path); dashboard passes monthlyExpenses to dashboardTotals; starter data creates
+    the three categories as monthly"
+  - "apps/web: মাসিক খরচ page (finance/monthly-expenses) in বেতন ও খরচ, also the one tab of that hub a
+    Manager sees; daily খরচ card lists daily categories only; Settings → খরচের খাত shows the kind"
+  - "packages/i18n: page, kind and validation keys"
+  - "docs: D155"
+affectedActionIds: []
+financialImpact: >-
+  Existing hishab unchanged: no stored entry is rewritten, past daily-sheet rows of these categories
+  stay kind expense with their হাতে জমা effect. New মাসিক খরচ rows lower that month's অপারেটিং খরচ,
+  নিট প্রফিট and partner shares exactly like a daily operating cost, but do not lower cash left, হাতে
+  জমা, হাতে জমা approval amounts or the cash book.
+backfill: "migration: expense_category.kind = monthly for the three standard names (data only)"
+tests:
+  - packages/domain compute-month.test.ts (monthlyExpense: profit like expense, cash unchanged)
+  - packages/domain staff-cost.test.ts (dashboardTotals leaves মাসিক খরচ out of হাতে জমা)
+  - packages/application fixed-roles.integration.ts (D155 posting rules, dashboard, correct, delete)
+  - apps/web navigation.test.ts (new tab; Manager sees only it in বেতন ও খরচ)
+rollout: pnpm db:migrate, then deploy the app
+recovery: >-
+  Revert the commit; before dropping the column/kind, move or reverse any monthlyExpense rows (the
+  old constraint refuses them).

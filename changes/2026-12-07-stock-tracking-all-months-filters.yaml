@@ -1,0 +1,20 @@
+id: 2026-12-07-stock-tracking-all-months-filters
+reason: >-
+  Owner 2026-12-07 — স্টক ট্র্যাকিং showed only the opening row and the current month, because the
+  per-product trail was read from a single month engine run. Show every day from the go-live
+  cutoff to today with pagination, and add a date-range filter and a month/year filter.
+owners: [application, web, i18n]
+changes:
+  - packages/application — ledger.ts runLedgerMonths (one engine run per month from the cutoff,
+    same opening chain as runLedger); stock-tracking.ts getStockTrackingProduct walks all months,
+    then filters by optional from / to and paginates (read-only, no stored data touched)
+  - apps/web — GET stock-tracking/[productId] accepts from / to; service port, http adapter,
+    query key and hook carry the range; stock-tracking-page.tsx সব সময় / তারিখের সীমা / মাস ও বছর
+    filters, page resets on filter change
+  - packages/i18n — stockTracking.filter.* and stockTracking.emptyRange
+backfill: none
+rollout: deploy; no migration. Existing hishab is unchanged (display only).
+checks: >-
+  pnpm check:types, pnpm test (421) pass; prettier clean on changed files. Not run - integration
+  tests, UI in a browser. pnpm lint has 2 pre-existing errors in files touched here (setState in
+  effect in ProductCards, unused signal in queries.ts).

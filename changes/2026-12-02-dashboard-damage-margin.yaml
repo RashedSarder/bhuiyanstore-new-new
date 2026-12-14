@@ -1,0 +1,26 @@
+id: 2026-12-02-dashboard-damage-margin
+reason: >-
+  Owner 2026-12-03 (D153): the DSR sheet's ড্যামেজ × (বিক্রয় − ক্রয় মূল্য) needs a dashboard
+  total. Every other dashboard figure stays as it was (the 2026-12-02 কমিশন / ডিএসআর swap draft was
+  withdrawn before release).
+owners: [domain, contracts, application, web, i18n, docs]
+changes:
+  - "packages/domain: DaySummary.damageMargin from salesProfit parts; compute-month test"
+  - "packages/contracts: dashboardSummary gains damageMargin (optional)"
+  - "packages/application: dashboard summary fills damageMargin (cost + profit view); master
+    panel sums it"
+  - "apps/web: card ড্যামেজ × (বিক্রয় − ক্রয় মূল্য) right after মোট ড্যামেজ; card test"
+  - "packages/i18n: dashboard.card.damageMargin"
+  - "docs: D153"
+  - "packages/importer: dashboard-pattern.workbook.ts (local only, with pnpm verify:workbook) runs
+    salesProfit / dashboardTotals / summarizeDay on the real workbook's rows, days and month-end"
+affectedActionIds: []
+financialImpact: >-
+  None. A new display-only card; no stored figure, no existing card, no company hishab or partner
+  share changes.
+backfill: none
+tests:
+  - packages/domain compute-month.test.ts (damageMargin on a day with no damage)
+  - apps/web dashboard-cards.test.ts (card order and values)
+rollout: deploy the app; nothing to migrate
+recovery: revert the commit

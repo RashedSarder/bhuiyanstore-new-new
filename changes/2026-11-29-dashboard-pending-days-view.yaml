@@ -1,0 +1,13 @@
+summary: >
+  Dashboard হাতে জমা card gets an eye icon while amounts are pending. It opens a table of the
+  dates that still wait for approval; each date links to its daily sheet (দৈনিক হিসাব) and can be
+  approved from the table, or all at once.
+impact:
+  packages/contracts: cashInHandHandover gains pendingDays [{ date, amount, approvable }] (default []).
+  packages/application: >-
+    dashboardOf lists each unapproved day with its হাতে জমা (non-zero), newest first;
+    approvable = the day has a pending sheet or a saved হাতে জমা.
+  packages/i18n: dashboard.pending.* keys.
+  apps/web: PendingHandoverDialog; per-date approve reuses approveDsrHandoversForRange (from = to = date).
+backfill: none
+rollout: deploy; no migration
