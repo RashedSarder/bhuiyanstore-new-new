@@ -699,6 +699,16 @@ export function useMonthView(companyId: string, month: string) {
   });
 }
 
+/** D169: every month since go-live with its close state (সেটআপ → মাস বন্ধ). */
+export function useMonthCloses(companyId: string) {
+  const service = useService();
+  const actorId = useActorId();
+  return useQuery({
+    queryKey: queryKeys.monthCloses(actorId, companyId),
+    queryFn: ({ signal }) => service.listMonthCloses(companyId, { signal }),
+  });
+}
+
 export function useMonthCommand(companyId: string) {
   const service = useService();
   return usePostingMutation(

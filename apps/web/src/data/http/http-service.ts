@@ -49,6 +49,7 @@ import {
   shareholderSchema,
   monthCloseResultSchema,
   monthViewSchema,
+  monthCloseListSchema,
   payrollRunSchema,
   priceChangeSchema,
   productHistorySchema,
@@ -654,6 +655,8 @@ export function createHttpService(onUnauthenticated: () => void): HttpDistributi
 
     getMonthView: (companyId, month, options) =>
       request(monthViewSchema, `${company(companyId)}/months/${id(month)}`, options),
+    listMonthCloses: (companyId, options) =>
+      request(monthCloseListSchema, `${company(companyId)}/months`, options),
     closeMonth: (companyId, month) =>
       request(
         monthCloseResultSchema,

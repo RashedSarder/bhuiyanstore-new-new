@@ -267,7 +267,9 @@ export {
   type DamageOriginId,
 } from "./damage";
 export {
+  monthCloseListSchema,
   monthCloseResultSchema,
+  monthCloseRowSchema,
   monthDayRowSchema,
   monthProductRowSchema,
   monthSchema,
@@ -284,7 +286,9 @@ export {
   reportTableSchema,
   staffBalanceKeys,
   staffBalancesSchema,
+  type MonthCloseList,
   type MonthCloseResult,
+  type MonthCloseRow,
   type MonthProductRow,
   type MonthStatus,
   type MonthView,

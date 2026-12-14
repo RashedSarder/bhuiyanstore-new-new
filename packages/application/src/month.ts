@@ -1,9 +1,11 @@
 import {
   canViewReport,
+  monthCloseListSchema,
   monthSchema,
   monthViewSchema,
   reportIds,
   reportSchema,
+  type MonthCloseList,
   type MonthCloseResult,
   type MonthStatus,
   type MonthView,
@@ -387,6 +389,57 @@ export async function reopenMonth(
       return { month, status: "open" as const };
     },
   );
+}
+
+/**
+ * D169: close state of every month from the go-live month through this month (newest first), for
+ * সেটআপ → মাস বন্ধ. Reads close rows and blockers only; never runs the month engine.
+ */
+export async function listMonthCloses(ctx: AppContext, companyId: string): Promise<MonthCloseList> {
+  await requirePermission(ctx, companyId, "period.close");
+  const active = await liveOpening(ctx.db, companyId);
+  if (!active) return monthCloseListSchema.parse({ cutoffDate: null, months: [] });
+
+  const closes = await ctx.db.monthClose.findMany({
+    where: { companyId },
+    select: { month: true, closedAt: true, closedById: true },
+  });
+  const users = await ctx.db.user.findMany({
+    where: { id: { in: [...new Set(closes.map((c) => c.closedById))] } },
+    select: { id: true, name: true },
+  });
+  const userName = new Map(users.map((u) => [u.id, u.name]));
+  const closeOf = new Map(closes.map((c) => [c.month, c]));
+  const latestClosed = closes.reduce<string | null>(
+    (latest, c) => (latest === null || c.month > latest ? c.month : latest),
+    null,
+  );
+  const months: string[] = [];
+  for (
+    let m = monthOf(todayBusinessDate());
+    m >= monthOf(active.cutoffDate);
+    m = previousMonth(m)
+  ) {
+    months.push(m);
+  }
+  const rows = await Promise.all(
+    months.map(async (month) => {
+      const close = closeOf.get(month);
+      const status = monthStatus(month, active, Boolean(close));
+      const blocker =
+        status === "open" ? await closeBlocker(ctx.db, companyId, month, active) : null;
+      return {
+        month,
+        status,
+        closedAt: close?.closedAt.toISOString() ?? null,
+        closedByName: close ? (userName.get(close.closedById) ?? null) : null,
+        closeBlockedBy: blocker,
+        canClose: status === "open" && blocker === null,
+        canReopen: status === "closed" && month === latestClosed,
+      };
+    }),
+  );
+  return monthCloseListSchema.parse({ cutoffDate: active.cutoffDate, months: rows });
 }
 
 // ---------------------------------------------------------------- range reports

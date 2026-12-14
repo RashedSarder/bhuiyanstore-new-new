@@ -77,6 +77,7 @@ import type {
   HistoryStockPage,
   MoneyEntry,
   MoneyEntryPostRequest,
+  MonthCloseList,
   MonthCloseResult,
   MonthView,
   PayrollAction,
@@ -409,6 +410,8 @@ export interface DistributionService {
 
   /** Requires `report.view`: the engine's month (`YYYY-MM`) with its close state. */
   getMonthView(companyId: string, month: string, options?: RequestOptions): Promise<MonthView>;
+  /** D169, requires `period.close`: every month since go-live with its close state. */
+  listMonthCloses(companyId: string, options?: RequestOptions): Promise<MonthCloseList>;
   /** Requires `period.close`. */
   closeMonth(companyId: string, month: string): Promise<MonthCloseResult>;
   /** Requires `period.close`; only the latest closed month. */

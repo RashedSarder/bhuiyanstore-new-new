@@ -238,6 +238,8 @@ export const queryKeys = {
       date ?? "",
       status,
     ] as const,
+  monthCloses: (actorId: string, companyId: string) =>
+    [...companyResource(actorId, companyId, resourceIds.ledger), "monthCloses"] as const,
   monthView: (actorId: string, companyId: string, month: string) =>
     [...companyResource(actorId, companyId, resourceIds.ledger), "month", month] as const,
   report: (actorId: string, companyId: string, report: string, from: string, to: string) =>

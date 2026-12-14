@@ -258,6 +258,7 @@ export function createMockService(
     deleteOrderTarget: demoReadOnly,
     listOrderTargetHistory: demoReadOnly,
     getMonthView: demoReadOnly,
+    listMonthCloses: demoReadOnly,
     closeMonth: demoReadOnly,
     reopenMonth: demoReadOnly,
     getMasterWorkspace: demoReadOnly,

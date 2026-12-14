@@ -137,6 +137,8 @@ export const navigation: readonly NavSection[] = [
       item("masters/targets", "nav.masters.targets", "company.view"),
       item("masters/staff", "nav.masters.staff", "company.view"),
       item("masters/lists", "nav.masters.lists", "company.view"),
+      // D169: close / reopen months (owner 2026-12-15).
+      item("masters/month-close", "nav.masters.monthClose", "period.close"),
       item("opening", "opening.title", "opening.prepare"),
     ],
   },
@@ -261,6 +263,7 @@ const hubDefinitions: readonly Omit<Hub, "shortcut">[] = [
       { path: "masters/cartons" },
       { path: "masters/targets" },
       { path: "masters/lists" },
+      { path: "masters/month-close" },
       { path: "opening", labelKey: "opening.title" },
     ],
   },
