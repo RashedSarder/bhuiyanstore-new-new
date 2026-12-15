@@ -1,0 +1,66 @@
+id: 2026-12-15-engine-cache-shared-reads
+reason: >-
+  Performance audit 2026-12-15 (T21, amends T20). Two engine-replay costs left after T20:
+  (1) requests that start together on a cold instance each read and replay the same months
+  (dashboard মাসিক runs 12 month summaries in parallel, each replaying the chain from the cutoff;
+  the DSR page sends one field-day request per DSR, each running runLedger for the same date);
+  (2) postings check stock with rangeRun inside the write transaction, where T20 read every open
+  month's documents again while holding the posting's locks.
+owners: [application]
+changedDefinitionIds:
+  - >-
+    packages/application/src/engine-cache.ts (sharedRange shares root-client reads in flight by
+    range key; inside a transaction it reads the fingerprint and reuses a stored entry with the
+    same key, and never stores or shares rows read in a transaction)
+  - >-
+    packages/application/src/engine-cache.test.ts (fake root and transaction clients; reuse,
+    concurrent sharing, failed read not shared, transaction never stores, transaction reuse only
+    on a matching fingerprint, transaction never waits on a root read)
+  - docs/decisions.md (T21)
+  - >-
+    .npmrc (public-hoist-pattern next, so eslint-config-next 16 resolves its parser and pnpm lint
+    runs locally; pnpm's default eslint and prettier patterns kept). Committed in bef4f86.
+affectedActionIds: [none]
+affectedResources:
+  - >-
+    every read that runs the ledger (day view, dashboard, monthly chart, month view, reports,
+    stock tracking, field day, shop due, statements)
+  - every posting that checks stock (stock entries, DSR save and post, damage)
+affectedMetrics:
+  - none (computeMonth and its inputs are unchanged, only how often the same input is read)
+historicalPolicy: unchanged
+schemaMigration: none
+backfill: not-applicable
+contractCompatibility: unchanged
+cacheAndProjectionPlan: >-
+  In-process only (T19: no Redis). A transaction reuses a stored input only when its own
+  fingerprint of the range equals the stored one; a row it wrote carries its own xmin, so its
+  view then differs and it reads the rows itself, as before. One fingerprint statement is added
+  per month replayed inside a transaction.
+securityReview: none needed; the key includes the company id, results are copies per request,
+  permissions are applied after the engine run as before
+knownGaps:
+  - pnpm format:check already fails on HEAD in 15 files this change does not touch
+  - >-
+    pnpm lint runs now but already reports 16 problems on HEAD in files this change does not
+    touch; eslint on the changed files is clean
+  - >-
+    the posting-path gain (reuse inside a transaction) is not timed: the probe is read-only;
+    correctness is covered by the integration suites
+tests:
+  - >-
+    engine-snapshot on production data (3 companies, cutoff to 2026-12-15), BSD_ENGINE_CACHE=off
+    vs the new cache: byte-identical (11,936,798 bytes, same SHA-256)
+  - vitest packages/application/src/engine-cache.test.ts 12 pass; pnpm test 464 pass
+  - pnpm check:types pass; eslint and prettier clean on changed files
+  - >-
+    integration (vitest.integration.config.ts on the test schema, direct endpoint): 16 files,
+    151 tests pass (phase-b re-run alone after a fix to the new Phase 2 test)
+  - >-
+    read-only probe from a developer PC (old HEAD engine-cache vs new, fresh process each, two
+    rounds): range reads for N parallel field-day requests 5/6/3 to 1/1/1, wall 2.8-3.7 s to
+    2.1-2.9 s; dashboard monthly cold range reads 3/3/5-6 to 2/2/3, wall unchanged for two
+    companies and 3.3-3.5 s to 2.9-3.0 s for the third; warm requests unchanged (about 2 s, spent
+    on per-month queries outside the engine). Developer link, not the production host
+rollout: deploy; no env change (BSD_ENGINE_CACHE=off still turns the cache off)
+recovery: revert the commit, or set BSD_ENGINE_CACHE=off

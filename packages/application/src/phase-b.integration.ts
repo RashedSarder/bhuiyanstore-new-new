@@ -1,4 +1,4 @@
-import { bootstrapSuperAdmin, createAuth, type Actor } from "@bsd/auth";
+import { actorFromHeaders, bootstrapSuperAdmin, createAuth, type Actor } from "@bsd/auth";
 import type { CompanyCreateRequest, ProductCreateRequest } from "@bsd/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCompany, getWorkspace, listWorkspaces, updateCompany } from "./companies";
@@ -91,6 +91,34 @@ describe("super-admin bootstrap and sign-in", () => {
       auth.api.signInEmail({ body: { email: "admin@example.test", password: PASSWORD } }),
     ).rejects.toThrow();
     await db.user.update({ where: { id: admin.userId }, data: { active: true } });
+  });
+
+  it("resolves the actor of a live session from its user row, never the cookie cache", async () => {
+    const auth = createAuth(db);
+    const signedIn = await auth.api.signInEmail({
+      body: { email: "admin@example.test", password: PASSWORD },
+      returnHeaders: true,
+    });
+    // Every cookie sign-in sets, including the cookie-cache copy of the session (D124).
+    const cookie = signedIn.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
+    const headers = new Headers({ cookie });
+    expect(await actorFromHeaders(auth, headers)).toEqual(admin);
+
+    // Deactivated while signed in: refused at once, although the cached cookie still says active.
+    await db.user.update({ where: { id: admin.userId }, data: { active: false } });
+    expect(await actorFromHeaders(auth, headers)).toBeNull();
+    await db.user.update({ where: { id: admin.userId }, data: { active: true } });
+
+    await db.user.update({ where: { id: admin.userId }, data: { tenantId: null } });
+    expect(await actorFromHeaders(auth, headers)).toBeNull();
+    await db.user.update({ where: { id: admin.userId }, data: { tenantId: admin.tenantId } });
+
+    // A request without the session cookie (signed out).
+    expect(await actorFromHeaders(auth, new Headers({ cookie: "theme=dark" }))).toBeNull();
+    expect(await actorFromHeaders(auth, headers)).toEqual(admin);
   });
 
   it("changes the password voluntarily and revokes the old one", async () => {

@@ -7,7 +7,6 @@ import {
   historyStockDateSummariesSchema,
   historyStockKindGroups,
   historyStockPageSchema,
-  moneyEntrySchema,
   type HistoryMoneyKindGroup,
   type HistoryPageQuery,
   type HistoryStatusFilter,
@@ -28,7 +27,7 @@ import type { AppContext } from "./context";
 import { fromDbDate, toDbDate } from "./dates";
 import { invalid, parseInput } from "./errors";
 import { checkDuesById, shiftedChecksByGroup } from "./company-check";
-import { allocationOf } from "./ledger";
+import { moneyInclude, toMoneyEntry } from "./daily";
 import { plain } from "./numeric";
 import { packOn } from "./products";
 
@@ -66,13 +65,6 @@ const stockInclude = {
     },
   },
   batch: { select: { seq: true } },
-} as const;
-
-const moneyInclude = {
-  staff: { select: { name: true } },
-  shop: { select: { name: true } },
-  expenseCategory: { select: { name: true } },
-  product: { select: { name: true } },
 } as const;
 
 const dsrInclude = {
@@ -354,31 +346,7 @@ export async function listHistoryMoneyEntries(
     }),
   ]);
   return historyMoneyPageSchema.parse({
-    items: rows.map((row) =>
-      moneyEntrySchema.parse({
-        id: row.id,
-        date: fromDbDate(row.date),
-        kind: row.kind,
-        amount: plain(row.amount),
-        staffId: row.staffId,
-        staffName: row.staff?.name ?? null,
-        shopId: row.shopId,
-        shopName: row.shop?.name ?? null,
-        expenseCategoryId: row.expenseCategoryId,
-        categoryName: row.expenseCategory?.name ?? null,
-        productId: row.productId,
-        productName: row.product?.name ?? null,
-        allocation: allocationOf(row),
-        srLoanType: row.srLoanType,
-        payrollRunId: row.payrollRunId,
-        dsrDayId: row.dsrDayId,
-        sheetStaffId: row.sheetStaffId,
-        note: row.note,
-        status: row.status,
-        createdAt: row.createdAt.toISOString(),
-        reversedAt: iso(row.reversedAt),
-      }),
-    ),
+    items: rows.map(toMoneyEntry),
     total,
     page,
     pageSize,

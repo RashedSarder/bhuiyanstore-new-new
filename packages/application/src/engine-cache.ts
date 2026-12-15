@@ -12,8 +12,10 @@ import type { AppContext, Tx } from "./context";
  * 2. Range reuse: the input itself (the posted documents for a company and date range) is reused
  *    while a fingerprint of every row it is read from is unchanged. The fingerprint is each source
  *    table's row count plus a hash of every row's id and `xmin` (the transaction that last wrote
- *    it), so any insert, update, delete or status change gives a new fingerprint. Read on the root
- *    client only: inside a transaction the reader may see its own uncommitted rows.
+ *    it), so any insert, update, delete or status change gives a new fingerprint. Only the root
+ *    client stores an input or shares a read in flight: inside a transaction the reader may see
+ *    its own uncommitted rows. A transaction may reuse a stored input whose fingerprint matches
+ *    its own view, so a posting replays only the months it changed.
  *
  * Every value handed out is a private copy, so a caller that sorts or edits a result can never
  * change what the next request reads. `BSD_ENGINE_CACHE=off` turns both levels off.
@@ -49,8 +51,16 @@ class Lru<V> {
   }
 }
 
+type StoredInput = { input: MonthInput; outputKey: string };
+
 const outputs = new Lru<MonthOutput>(24);
-const inputs = new Lru<{ input: MonthInput; outputKey: string }>(24);
+const inputs = new Lru<StoredInput>(24);
+/**
+ * Root-client range reads still in flight, by range key. Requests that start together (the
+ * dashboard's twelve months, one field-day request per DSR) each replay the same earlier months;
+ * the first one reads the rows and the others wait for that read instead of repeating it.
+ */
+const pendingInputs = new Map<string, Promise<StoredInput>>();
 
 const enabled = () => process.env.BSD_ENGINE_CACHE !== "off";
 
@@ -66,6 +76,7 @@ export function contentKey(value: unknown): string {
 export function clearEngineCache(): void {
   outputs.clear();
   inputs.clear();
+  pendingInputs.clear();
 }
 
 /** The engine output for `input` (internal shared object: never hand it out uncopied). */
@@ -159,21 +170,46 @@ async function sharedRange<I extends MonthInput>(
   request: RangeRequest<I>,
 ): Promise<{ input: I; output: MonthOutput }> {
   const { db, tenantId, companyId, from, to } = request;
-  if (!isRootClient(db)) {
-    const input = await request.load();
-    return { input, output: sharedOutput(input) };
-  }
+  const root = isRootClient(db);
   // The fingerprint is read before the rows: a write landing in between gives the stored entry a
   // fingerprint no later read can produce, so it is simply never reused.
   const fingerprint = await rangeFingerprint(db, tenantId, companyId, from, to);
   const key = `${companyId}|${from}|${to}|${contentKey(request.opening)}|${fingerprint}`;
-  const hit = inputs.get(key);
   // Every caller passes `rangeInput`'s result, so the stored input has the caller's type.
-  if (hit) return { input: hit.input as I, output: sharedOutput(hit.input, hit.outputKey) };
-  const input = structuredClone(await request.load());
-  const outputKey = contentKey(input);
-  inputs.set(key, { input, outputKey });
-  return { input, output: sharedOutput(input, outputKey) };
+  const reuse = (stored: StoredInput) => ({
+    input: stored.input as I,
+    output: sharedOutput(stored.input, stored.outputKey),
+  });
+  const hit = inputs.get(key);
+  // Also inside a transaction: a row the transaction wrote itself has that transaction's `xmin`,
+  // so its fingerprint matches a stored entry only when it sees exactly the committed rows.
+  if (hit) return reuse(hit);
+  if (!root) {
+    // Never stored or shared: these rows may include the transaction's own uncommitted writes.
+    const input = await request.load();
+    return { input, output: sharedOutput(input) };
+  }
+  const pending = pendingInputs.get(key);
+  if (pending) {
+    try {
+      return reuse(await pending);
+    } catch {
+      // Another request's read failed; this request reads for itself, as it would alone.
+    }
+  }
+  const read = (async (): Promise<StoredInput> => {
+    const input = structuredClone(await request.load());
+    const stored = { input, outputKey: contentKey(input) };
+    inputs.set(key, stored);
+    return stored;
+  })();
+  pendingInputs.set(key, read);
+  try {
+    return reuse(await read);
+  } finally {
+    // A failed read is not kept: the next request reads again.
+    if (pendingInputs.get(key) === read) pendingInputs.delete(key);
+  }
 }
 
 /** Range input and engine output, reused while the range's rows are unchanged. */

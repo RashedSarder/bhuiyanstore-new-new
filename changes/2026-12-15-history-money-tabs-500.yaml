@@ -1,0 +1,25 @@
+id: 2026-12-15-history-money-tabs-500
+reason: History → দোকানের বাকি, কর্মীর অগ্রিম ও শর্ট, এসআর অগ্রিম ও শর্ট and খরচ showed "সার্ভারে সমস্যা হয়েছে". listHistoryMoneyEntries built its own MoneyEntry DTO without the D105 `pieces` and `unitRate` fields, so moneyEntrySchema.parse threw on every row (500). It now uses the daily sheet's toMoneyEntry, the single owner of that mapping.
+owners: [application]
+changedDefinitionIds:
+  - packages/application/src/daily.ts (export moneyInclude, toMoneyEntry)
+  - packages/application/src/history.ts (listHistoryMoneyEntries maps rows with toMoneyEntry; duplicate include/mapping removed)
+affectedActionIds: [none]
+affectedResources: [GET /api/v1/companies/{companyId}/history/money-entries]
+affectedMetrics:
+  - none; no calculation changed
+affectedUi: [history/shop-dues, history/staff-cash, history/sr-cash, history/expenses]
+schemaMigration: none
+backfill: not-applicable
+historicalPolicy: unchanged
+contractCompatibility: unchanged (the response now matches the existing contract)
+cacheAndProjectionPlan: unchanged
+securityReview: none needed; same permission check and query
+knownGaps:
+  - pnpm lint does not run locally (eslint-config-next cannot resolve next/dist/compiled/babel/eslint-parser)
+tests:
+  - pnpm --filter @bsd/application typecheck
+  - vitest run packages/application
+  - prettier --check on changed files
+rollout: deploy
+recovery: revert the commit

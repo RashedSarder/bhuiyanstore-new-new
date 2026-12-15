@@ -1,4 +1,3 @@
-import type { Database } from "@bsd/database";
 import type { Auth } from "./auth";
 
 /** The authenticated person behind a request. Never taken from the request body. */
@@ -8,31 +7,23 @@ export type Actor = {
   isSuperAdmin: boolean;
 };
 
+/** The part of Better Auth this module uses (a narrow seam, so tests need no database). */
+type SessionReader = { api: Pick<Auth["api"], "getSession"> };
+
 /** Resolves the actor from the session cookie; null when signed out, inactive or tenant-less. */
 export async function actorFromHeaders(
-  auth: Auth,
-  db: Database,
+  auth: SessionReader,
   headers: Headers,
 ): Promise<Actor | null> {
-  // Always re-read the DB session so cookieCache cannot outlive a revoke/reset (D124).
+  // Always re-read the DB session so cookieCache cannot outlive a revoke/reset (D124). With the
+  // cookie cache disabled Better Auth reads the session joined with its user row in one statement,
+  // so `session.user` already holds the current `active`, `tenantId` and `isSuperAdmin`.
   const session = await auth.api.getSession({
     headers,
     query: { disableCookieCache: true },
   });
   if (!session) return null;
-  const user = await db.user.findUnique({
-    where: { id: session.user.id },
-    select: {
-      id: true,
-      tenantId: true,
-      isSuperAdmin: true,
-      active: true,
-    },
-  });
-  if (!user?.active || !user.tenantId) return null;
-  return {
-    userId: user.id,
-    tenantId: user.tenantId,
-    isSuperAdmin: user.isSuperAdmin,
-  };
+  const { id, tenantId, isSuperAdmin, active } = session.user;
+  if (active !== true || !tenantId) return null;
+  return { userId: id, tenantId, isSuperAdmin: isSuperAdmin === true };
 }

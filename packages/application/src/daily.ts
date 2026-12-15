@@ -1735,7 +1735,7 @@ const MARKET_KINDS = new Set<MoneyEntryKind>(["marketDueNew", "marketDueCollecte
 const DELETABLE_KINDS = new Set<MoneyEntryKind>([...MARKET_KINDS, ...PAGE_EXPENSE_KINDS]);
 const SR_LOAN_TYPE_KINDS = new Set<MoneyEntryKind>(srLoanTypeKinds);
 
-const moneyInclude = {
+export const moneyInclude = {
   staff: { select: { name: true } },
   shop: { select: { name: true } },
   expenseCategory: { select: { name: true } },
@@ -1743,7 +1743,8 @@ const moneyInclude = {
 } as const;
 type MoneyRow = Prisma.MoneyEntryGetPayload<{ include: typeof moneyInclude }>;
 
-function toMoneyEntry(row: MoneyRow): MoneyEntry {
+/** The single money entry → DTO mapping (daily sheet and History tabs). */
+export function toMoneyEntry(row: MoneyRow): MoneyEntry {
   return moneyEntrySchema.parse({
     id: row.id,
     date: fromDbDate(row.date),
