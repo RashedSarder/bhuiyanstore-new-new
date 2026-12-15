@@ -1,0 +1,61 @@
+id: 2026-12-15-cut-read-cpu
+reason: >-
+  Owner 2026-12-15 — stay on Vercel Hobby and cut Fluid Active CPU (usage 7m16s on 2026-12-14,
+  about 3h38m per 30 days against the 4h allowance). A CPU profile of the busiest reads showed
+  the biggest avoidable cost was copying cached engine results (structuredClone) for every
+  request, and the monthly chart running seven queries for each month before a company's cutoff.
+  No figure changes (T22).
+owners: [application]
+changedDefinitionIds:
+  - >-
+    packages/application/src/engine-cache.ts (copyPlain replaces structuredClone for every copy
+    of an engine input or result; same values, no shared objects)
+  - >-
+    packages/application/src/daily.ts (getDashboardMonthly reads the opening once and answers
+    months that end before the cutoff, or before an opening exists, without queries; dashboardOf
+    takes an optional already-read opening)
+  - packages/application/src/engine-cache.test.ts (copyPlain equals structuredClone, shares nothing)
+  - docs/decisions.md (T22)
+affectedActionIds: [none]
+affectedResources: [every read that runs the ledger, GET dashboard-monthly]
+affectedMetrics: [none]
+historicalPolicy: unchanged
+schemaMigration: none
+backfill: not-applicable
+contractCompatibility: >-
+  unchanged. A month before the cutoff keeps its previous answer exactly: totalSales "0.00" and no
+  salesProfit key (dashboardOf only adds salesProfit when an engine run exists); a first draft that
+  added salesProfit "0.00" was caught by comparing full response bodies and corrected.
+cacheAndProjectionPlan: unchanged
+securityReview: none needed; same permission checks, same data
+knownGaps:
+  - >-
+    cold starts are not addressed: on Vercel a cold instance loads Prisma, auth and the engine
+    before the first request; per-route CPU in Vercel Observability is needed to size that
+  - lint still reports 3 errors in daily.ts that were there before
+tests:
+  - >-
+    response bodies of 18 calls (day view, dashboard summary, days chart, months chart, shops, DSR
+    field day for the 3 companies) before vs after: identical, same SHA-256
+  - >-
+    engine-snapshot (3 companies, cutoff to 2026-12-15) with the cache off vs on: byte-identical
+    (data had changed since the morning, so compared within the same run time)
+  - >-
+    warm CPU on a developer PC, three companies per call: months chart 466 to 256 ms, days chart 94
+    to 59 ms, shops 55 to 41 ms; day view, summary and field day unchanged within noise
+  - >-
+    plain copy vs structuredClone on real engine results: 1.4 vs 14.0, 3.3 vs 24.5, 0.4 vs 2.4 ms;
+    deep-equal; no Date, Map, Set or class instances in the data
+  - pnpm test 473 pass; pnpm check:types pass; prettier clean
+  - >-
+    integration suite on these changes: NOT green. Full pnpm test:integration on 2026-12-16 (58
+    min): 6 of 16 files failed, 5 tests failed and 13 skipped, all 60 s test timeouts or 120 s
+    setup-hook timeouts, no assertion failure. Same files alone on the committed code (without
+    these changes): batch-rate, phase-d and phase-g fail with the same single 60 s timeout, and
+    order-target-sr-month fails with the same 120 s setup-hook timeout, so those four are not
+    caused by these changes. phase-j passes alone on both (12/12). phase-f passes on the committed
+    code and on the new code once, and times out in its setup hook on the new code in two other
+    runs, which points at a flaky setup (the hook runs before any changed code is exercised) but
+    was not proven. A full green run on a fast database has not been seen
+rollout: deploy
+recovery: revert the commit

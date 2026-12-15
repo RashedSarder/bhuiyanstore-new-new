@@ -1,6 +1,12 @@
 import { computeMonth, type MonthInput } from "@bsd/domain";
 import { afterEach, describe, expect, it } from "vitest";
-import { clearEngineCache, computeMonthCached, contentKey, engineRange } from "./engine-cache";
+import {
+  clearEngineCache,
+  computeMonthCached,
+  contentKey,
+  copyPlain,
+  engineRange,
+} from "./engine-cache";
 
 const input = (amount: string): MonthInput => ({
   products: [],
@@ -38,6 +44,18 @@ describe("contentKey", () => {
   it("tells a key holding undefined from a missing key", () => {
     expect(contentKey({ a: undefined })).not.toBe(contentKey({}));
     expect(contentKey([undefined])).not.toBe(contentKey([null]));
+  });
+});
+
+describe("copyPlain", () => {
+  it("copies an engine result exactly as structuredClone does, sharing no object", () => {
+    const value = { input: input("250"), output: computeMonth(input("250")), gone: undefined };
+    const copy = copyPlain(value);
+    expect(copy).toStrictEqual(structuredClone(value));
+    expect(contentKey(copy)).toBe(contentKey(value));
+    expect(copy.output.days).not.toBe(value.output.days);
+    expect(copy.output.days[0]).not.toBe(value.output.days[0]);
+    expect(copy.input.opening.cashAccounts).not.toBe(value.input.opening.cashAccounts);
   });
 });
 

@@ -79,11 +79,24 @@ export function clearEngineCache(): void {
   pendingInputs.clear();
 }
 
+/**
+ * A private copy of an engine input or result. They hold only plain objects, arrays and primitives
+ * (no Date, Map, Decimal or class instances; money is a string), for which this is 7-10x cheaper
+ * than `structuredClone`: copying was 20-40% of the CPU of a warm read.
+ */
+export function copyPlain<T>(value: T): T {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(copyPlain) as T;
+  const copy: Record<string, unknown> = {};
+  for (const key in value) copy[key] = copyPlain((value as Record<string, unknown>)[key]);
+  return copy as T;
+}
+
 /** The engine output for `input` (internal shared object: never hand it out uncopied). */
 function sharedOutput(input: MonthInput, key = contentKey(input)): MonthOutput {
   const hit = outputs.get(key);
   if (hit) return hit;
-  const output = computeMonth(structuredClone(input));
+  const output = computeMonth(copyPlain(input));
   outputs.set(key, output);
   return output;
 }
@@ -91,7 +104,7 @@ function sharedOutput(input: MonthInput, key = contentKey(input)): MonthOutput {
 /** `computeMonth(input)`, reused for an input with the same content. */
 export function computeMonthCached(input: MonthInput): MonthOutput {
   if (!enabled()) return computeMonth(input);
-  return structuredClone(sharedOutput(input));
+  return copyPlain(sharedOutput(input));
 }
 
 /** The root client has `$disconnect`; an interactive transaction client does not. */
@@ -198,7 +211,7 @@ async function sharedRange<I extends MonthInput>(
     }
   }
   const read = (async (): Promise<StoredInput> => {
-    const input = structuredClone(await request.load());
+    const input = copyPlain(await request.load());
     const stored = { input, outputKey: contentKey(input) };
     inputs.set(key, stored);
     return stored;
@@ -221,7 +234,7 @@ export async function engineRange<I extends MonthInput>(
     return { input, output: computeMonth(input) };
   }
   const shared = await sharedRange(request);
-  return { input: structuredClone(shared.input), output: structuredClone(shared.output) };
+  return { input: copyPlain(shared.input), output: copyPlain(shared.output) };
 }
 
 /** Only the range's closing (the next month's opening): copies far less than `engineRange`. */
@@ -229,5 +242,5 @@ export async function engineClosing<I extends MonthInput>(
   request: RangeRequest<I>,
 ): Promise<MonthOutput["closing"]> {
   if (!enabled()) return computeMonth(await request.load()).closing;
-  return structuredClone((await sharedRange(request)).output.closing);
+  return copyPlain((await sharedRange(request)).output.closing);
 }
