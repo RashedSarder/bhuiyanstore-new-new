@@ -1310,6 +1310,9 @@ export const bn = {
   "staff.assignment.endHint": "দায়িত্ব শেষ হলে শেষের তারিখ দিন; মুছে ফেলা হয় না।",
   "staff.monthlySalary": "মাসিক বেতন",
   "staff.monthlySalaryHint": "বেতন তালিকায় এটিই প্রস্তাবিত বেতন হিসেবে বসবে",
+  "staff.salary.edit": "বেতন পরিবর্তন",
+  "staff.salary.editTitle": "মাসিক বেতন পরিবর্তন",
+  "staff.salary.none": "বেতন নির্ধারিত নেই",
   "staff.noRoles": "কোনো চালু ভূমিকা নেই। তালিকা ও সেটিংসে ভূমিকা যোগ করুন।",
 
   "settings.staffRoles": "কর্মীর ভূমিকা",

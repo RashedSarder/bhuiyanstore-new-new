@@ -1,0 +1,34 @@
+id: 2026-12-15-master-other-staff-salary
+reason: >-
+  Owner 2026-12-15 — on the master panel আমাদের স্টাফ, the অন্যান্য tab showed no salary and gave
+  no way to change it (the role/dates/salary chip was hidden on 2026-11-08). The salary can now be
+  edited there; role and dates stay hidden and unchanged.
+owners: [web]
+changedDefinitionIds:
+  - >-
+    apps/web/src/features/catalog/staff-page.tsx (SalaryList and SalaryDialog on the master
+    অন্যান্য tab; the dialog sends the stored role and dates back with the new monthlySalary)
+  - packages/i18n/src/bn.ts (staff.salary.edit, staff.salary.editTitle, staff.salary.none)
+affectedActionIds: [staff.assignment_update]
+affectedResources: [master panel staff page]
+affectedMetrics: [none]
+historicalPolicy: >-
+  unchanged. Editing a salary behaves as on the DSR tab today: the assignment's monthlySalary is
+  replaced in place, so the proposed salary on the payroll sheet and the open month's absent-fee
+  settlement use the new value; salaries already posted keep their own stored amount.
+schemaMigration: none
+backfill: not-applicable
+contractCompatibility: unchanged; the existing assignment update endpoint and request shape are used
+cacheAndProjectionPlan: unchanged
+securityReview: none needed; same staff.manage permission and server checks as before
+knownGaps:
+  - >-
+    not checked in a browser, and there is no component test for the staff page; only the
+    typecheck, lint and unit suite ran
+  - >-
+    an assignment whose role was since deactivated is refused by the server (staffRole.unknown); the
+    dialog shows that as a form error
+tests:
+  - pnpm check:types pass; eslint clean on the two files; pnpm test 473 pass
+rollout: deploy
+recovery: revert the commit
