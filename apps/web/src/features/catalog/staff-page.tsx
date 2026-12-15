@@ -460,6 +460,114 @@ function AssignmentDialog({
   );
 }
 
+/**
+ * Master অন্যান্য: only the monthly salary of one assignment changes; role and dates are sent
+ * back as stored (the chip stays hidden there, owner 2026-11-08).
+ */
+function SalaryDialog({
+  companyId,
+  person,
+  assignment,
+  onClose,
+}: {
+  companyId: string;
+  person: StaffRecord;
+  assignment: StaffAssignment;
+  onClose: () => void;
+}) {
+  const id = useId();
+  const save = useSaveStaffAssignment(companyId);
+  const [salary, setSalary] = useState(assignment.monthlySalary ?? "");
+  const [errors, setErrors] = useState(noErrors);
+
+  async function submit() {
+    const value = normalizeDigits(salary).trim();
+    if (value && !/^\d+(\.\d{1,2})?$/.test(value)) {
+      setErrors({ fields: { monthlySalary: t("validation.opening.amount") } });
+      return;
+    }
+    setErrors(noErrors);
+    try {
+      await save.mutateAsync({
+        staffId: person.id,
+        assignmentId: assignment.id,
+        input: {
+          roleId: assignment.roleId,
+          from: assignment.from,
+          to: assignment.to,
+          monthlySalary: value || null,
+        },
+      });
+      onClose();
+    } catch (error) {
+      setErrors(describeError(error, ["roleId", "from", "to", "monthlySalary"]));
+    }
+  }
+
+  return (
+    <FormDialog
+      open
+      title={t("staff.salary.editTitle")}
+      error={errors.form ?? errors.fields.roleId ?? errors.fields.from ?? errors.fields.to}
+      pending={save.isPending}
+      onSubmit={() => void submit()}
+      onClose={onClose}
+    >
+      <p className="font-medium">{person.name}</p>
+      <Field
+        id={`${id}-salary`}
+        label={t("staff.monthlySalary")}
+        hint={t("staff.monthlySalaryHint")}
+        error={errors.fields.monthlySalary}
+      >
+        <input
+          id={`${id}-salary`}
+          inputMode="decimal"
+          value={salary}
+          onChange={(event) => setSalary(event.target.value)}
+          className={inputClass}
+        />
+      </Field>
+    </FormDialog>
+  );
+}
+
+/** Master অন্যান্য: the salary of each of the person's master assignments, with an edit button. */
+function SalaryList({
+  record,
+  companyId,
+  canManage,
+  onEdit,
+}: {
+  record: StaffRecord;
+  companyId: string;
+  canManage: boolean;
+  onEdit: (assignment: StaffAssignment) => void;
+}) {
+  const own = record.assignments.filter((a) => a.companyId === companyId);
+  if (own.length === 0) return null;
+  return (
+    <ul className="mt-3 flex flex-col gap-2 text-sm">
+      {own.map((assignment) => (
+        <li
+          key={assignment.id}
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-muted px-3 py-2"
+        >
+          <span>
+            {t("staff.monthlySalary")}:{" "}
+            {assignment.monthlySalary !== null
+              ? formatAmount(assignment.monthlySalary)
+              : t("staff.salary.none")}
+          </span>
+          {canManage ? (
+            <Button onClick={() => onEdit(assignment)}>{t("staff.salary.edit")}</Button>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Super-admin on master আমাদের স্টাফ: create or edit Manager/DSR login (D113). */
 function LoginDialog({
   companyId,
@@ -721,6 +829,7 @@ function Staff() {
   const [person, setPerson] = useState<PersonDraft | null>(null);
   const [assignment, setAssignment] = useState<AssignmentDraft | null>(null);
   const [login, setLogin] = useState<StaffRecord | null>(null);
+  const [salaryFor, setSalaryFor] = useState<AssignmentDraft | null>(null);
   const [tab, setTab] = useState<StaffTab>("dsr");
 
   // D65: the master panel holds the global staff (no SR); a company holds its SRs only.
@@ -818,8 +927,15 @@ function Staff() {
                 </div>
               ) : null}
             </div>
-            {/* Master অন্যান্য: role/dates/salary chip removed (owner 2026-11-08); DSR tab keeps it. */}
-            {company.isMaster && tab === "other" ? null : (
+            {/* Master অন্যান্য: role/dates chip removed (owner 2026-11-08); only the salary shows. */}
+            {company.isMaster && tab === "other" ? (
+              <SalaryList
+                record={record}
+                companyId={company.id}
+                canManage={canManage}
+                onEdit={(a) => setSalaryFor({ person: record, assignment: a })}
+              />
+            ) : (
               <AssignmentList
                 record={record}
                 companyId={company.id}
@@ -892,6 +1008,14 @@ function Staff() {
           draft={assignment}
           roles={company.isMaster && !assignment.assignment ? hireRoles : companyRoles}
           onClose={() => setAssignment(null)}
+        />
+      ) : null}
+      {salaryFor?.assignment ? (
+        <SalaryDialog
+          companyId={company.id}
+          person={salaryFor.person}
+          assignment={salaryFor.assignment}
+          onClose={() => setSalaryFor(null)}
         />
       ) : null}
       {login ? (
