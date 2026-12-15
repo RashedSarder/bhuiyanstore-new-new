@@ -45,7 +45,7 @@ export async function handle(
   try {
     assertSameOriginBody(request);
     const db = database();
-    const actor = await actorFromHeaders(auth(), db, request.headers);
+    const actor = await actorFromHeaders(auth(), request.headers);
     if (!actor) throw new AppError("UNAUTHENTICATED");
     const result = await run({ db, actor, requestId });
     if (result instanceof Response) return result;

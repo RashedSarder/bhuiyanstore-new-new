@@ -14,11 +14,18 @@ const input = (amount: string): MonthInput => ({
   ],
 });
 
-/** A client without `$disconnect`, like an interactive transaction: no fingerprint read. */
-const txLike = {} as never;
+/**
+ * Fake clients whose fingerprint read returns `rows.fp`. The root client has `$disconnect`; an
+ * interactive transaction client does not.
+ */
+const rows = { fp: "v1" };
+const fingerprintRead = async () => [{ fp: rows.fp }];
+const rootLike = { $disconnect: async () => undefined, $queryRaw: fingerprintRead } as never;
+const txLike = { $queryRaw: fingerprintRead } as never;
 
 afterEach(() => {
   clearEngineCache();
+  rows.fp = "v1";
   delete process.env.BSD_ENGINE_CACHE;
 });
 
@@ -63,8 +70,13 @@ describe("computeMonthCached", () => {
 });
 
 describe("engineRange", () => {
-  const request = (amount: string, loads: { count: number }) => ({
-    db: txLike,
+  const request = (
+    db: never,
+    amount: string,
+    loads: { count: number },
+    load: () => Promise<MonthInput> = async () => input(amount),
+  ) => ({
+    db,
     tenantId: "t",
     companyId: "c",
     from: "2026-12-01",
@@ -72,17 +84,91 @@ describe("engineRange", () => {
     opening: input(amount).opening,
     load: async () => {
       loads.count += 1;
-      return input(amount);
+      return load();
     },
   });
 
-  it("always reads the rows inside a transaction, and still matches computeMonth", async () => {
+  it("reads the rows once while the fingerprint is unchanged, and again after a change", async () => {
     const loads = { count: 0 };
-    const first = await engineRange(request("100", loads));
-    const second = await engineRange(request("100", loads));
-    expect(loads.count).toBe(2);
+    const first = await engineRange(request(rootLike, "100", loads));
+    const second = await engineRange(request(rootLike, "100", loads));
+    expect(loads.count).toBe(1);
     expect(first.output).toEqual(computeMonth(input("100")));
     expect(second).toEqual(first);
     expect(second.input).not.toBe(first.input);
+    rows.fp = "v2";
+    await engineRange(request(rootLike, "100", loads));
+    expect(loads.count).toBe(2);
+  });
+
+  it("shares one read between requests that start together", async () => {
+    const loads = { count: 0 };
+    const results = await Promise.all(
+      Array.from({ length: 12 }, () => engineRange(request(rootLike, "100", loads))),
+    );
+    expect(loads.count).toBe(1);
+    const expected = computeMonth(input("100"));
+    for (const result of results) expect(result.output).toEqual(expected);
+    // Each request still gets its own copy.
+    expect(results[0]?.output).not.toBe(results[1]?.output);
+  });
+
+  it("does not hand a failed read to the requests waiting on it", async () => {
+    const loads = { count: 0 };
+    let fail = true;
+    const flaky = async () => {
+      // Yield first, so the second request starts while the first read is in flight.
+      await Promise.resolve();
+      if (fail) {
+        fail = false;
+        throw new Error("connection reset");
+      }
+      return input("100");
+    };
+    const [first, second] = await Promise.allSettled([
+      engineRange(request(rootLike, "100", loads, flaky)),
+      engineRange(request(rootLike, "100", loads, flaky)),
+    ]);
+    expect(first.status).toBe("rejected");
+    expect(second.status).toBe("fulfilled");
+    if (second.status === "fulfilled") {
+      expect(second.value.output).toEqual(computeMonth(input("100")));
+    }
+    // The failure is not kept: a later request reads again (and hits the second read's entry).
+    await engineRange(request(rootLike, "100", loads));
+    expect(loads.count).toBe(2);
+  });
+
+  it("never stores rows read inside a transaction", async () => {
+    const loads = { count: 0 };
+    const first = await engineRange(request(txLike, "100", loads));
+    const second = await engineRange(request(txLike, "100", loads));
+    expect(loads.count).toBe(2);
+    expect(first.output).toEqual(computeMonth(input("100")));
+    expect(second).toEqual(first);
+    // Nor does a root request reuse them.
+    await engineRange(request(rootLike, "100", loads));
+    expect(loads.count).toBe(3);
+  });
+
+  it("lets a transaction reuse committed rows only while its fingerprint matches", async () => {
+    const loads = { count: 0 };
+    const stored = await engineRange(request(rootLike, "100", loads));
+    const reused = await engineRange(request(txLike, "100", loads));
+    expect(loads.count).toBe(1);
+    expect(reused).toEqual(stored);
+    // The transaction wrote a row of this range: its own view has a new fingerprint.
+    rows.fp = "v1+own-write";
+    await engineRange(request(txLike, "100", loads));
+    expect(loads.count).toBe(2);
+  });
+
+  it("does not let a transaction wait on a root read in flight", async () => {
+    const loads = { count: 0 };
+    await Promise.all([
+      engineRange(request(rootLike, "100", loads)),
+      engineRange(request(txLike, "100", loads)),
+    ]);
+    expect(loads.count).toBe(2);
   });
 });

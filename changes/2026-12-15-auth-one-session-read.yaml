@@ -1,0 +1,43 @@
+id: 2026-12-15-auth-one-session-read
+reason: >-
+  Performance audit 2026-12-15. Every /api/v1 request resolved its actor with two sequential
+  statements: Better Auth's getSession (disableCookieCache, D124) already reads the session
+  joined with its user row, then actorFromHeaders read the same user row again for active,
+  tenantId and isSuperAdmin. The second read is dropped; the values come from the first.
+owners: [auth, web]
+changedDefinitionIds:
+  - >-
+    packages/auth/src/session.ts (actorFromHeaders takes the actor from session.user; no db
+    parameter; same null rules: signed out, inactive, or no tenant)
+  - apps/web/src/server/api.ts (handle passes no database to actorFromHeaders)
+  - packages/auth/src/session.test.ts (new; actor, super-admin, inactive, missing flags, no tenant,
+    always disableCookieCache)
+  - >-
+    packages/application/src/phase-b.integration.ts (real Better Auth sign-in with every cookie it
+    sets, including the cookie cache; a user deactivated or left without a tenant while signed in
+    is refused at once)
+affectedActionIds: [none]
+affectedResources: [every /api/v1 route]
+affectedMetrics: [none]
+historicalPolicy: unchanged
+schemaMigration: none
+backfill: not-applicable
+contractCompatibility: unchanged
+cacheAndProjectionPlan: unchanged (D124 kept; the session is still read from the database on every request)
+securityReview: >-
+  Checked in better-auth 1.7.7: with disableCookieCache getSession calls internalAdapter.findSession,
+  one findOne on session with join user (no secondary storage is configured); parseUserOutput only
+  removes fields marked returned false and applies no defaults, and the user additionalFields
+  (tenantId, isSuperAdmin, active) are not marked. user.active and user.is_super_admin are NOT NULL
+  booleans. The actor is therefore built from the same row the removed query read, in the same
+  request. A missing active flag is refused, a missing super-admin flag is false.
+knownGaps: []
+tests:
+  - vitest packages/auth 8 pass (new session.test.ts)
+  - >-
+    integration phase-b 10 pass, including the new test: real sign-in cookies (with the cookie
+    cache); deactivated or tenant-less while signed in is refused at once; no session cookie is
+    refused
+  - pnpm check:types pass; eslint and prettier clean on changed files
+rollout: deploy
+recovery: revert the commit
