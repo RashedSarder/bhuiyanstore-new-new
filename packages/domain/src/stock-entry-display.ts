@@ -6,6 +6,8 @@ import { toCartonDisplay } from "./quantity";
 export type StockEntryDisplayInput = {
   kind: string;
   pieces: DecimalInput;
+  /** Free pieces of the line (D118). A receipt's batch cost spreads the bill over paid + free. */
+  freePieces?: DecimalInput | null;
   cartonRate: DecimalInput | null;
   piecesPerCarton: DecimalInput | null;
   costPrice: DecimalInput | null;
@@ -25,7 +27,10 @@ export function stockEntryAmount(entry: StockEntryDisplayInput): string {
   }
   if (entry.kind === "receipt") {
     if (entry.costPrice === null) return "0";
-    return roundSettlement(toDecimal(entry.pieces).mul(entry.costPrice));
+    // The batch cost is bill ÷ (paid + free), so free pieces count too or the value drops below
+    // the bill (D68, amended 2026-11-08).
+    const pieces = toDecimal(entry.pieces).add(toDecimal(entry.freePieces ?? "0"));
+    return roundSettlement(pieces.mul(entry.costPrice));
   }
   if (entry.kind === "damageDeposit" || entry.kind === "floorDamageDeposit") {
     if (entry.unitPrice === null) return "0";

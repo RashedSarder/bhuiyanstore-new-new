@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { dsrDaySchema, moneyEntrySchema, stockEntryKinds, stockEntrySchema } from "./daily";
+import {
+  batchOriginSchema,
+  dsrDaySchema,
+  moneyEntrySchema,
+  stockEntryKinds,
+  stockEntrySchema,
+} from "./daily";
 import { monthSchema } from "./month";
 import { businessDateSchema, decimalStringSchema, idSchema } from "./primitives";
 
@@ -63,6 +69,8 @@ export const historyStockLineSchema = stockEntrySchema.extend({
   cartons: decimalStringSchema,
   loosePieces: decimalStringSchema,
   amount: decimalStringSchema,
+  /** D170, receipts only: when the batch's goods were ordered (null on other kinds). */
+  batchOrigin: batchOriginSchema.nullable(),
 });
 export type HistoryStockLine = z.infer<typeof historyStockLineSchema>;
 

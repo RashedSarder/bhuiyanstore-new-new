@@ -2095,6 +2095,8 @@ export const bn = {
   "undelivered.empty": "এই তারিখে কোম্পানির কাছে কোনো আনডেলিভারি পণ্য নেই।",
   "stock.batches.toggle": "ব্যাচ অনুযায়ী",
   "batch.label": "ব্যাচ",
+  "batch.orderedOn": "অর্ডার",
+  "batch.openingDue": "শুরুর বাকি মাল",
   "batch.openingStart": "শুরুর মজুদ",
   "batch.free": "ফ্রি",
   "batch.returned": "ফেরত",

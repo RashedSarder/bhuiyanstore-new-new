@@ -26,7 +26,15 @@ import { TableSummary, type SummaryItem } from "@/components/table-summary";
 import { describeError } from "@/data/ports/service-error";
 import { usePostStockEntries } from "@/data/queries";
 import { useCurrentWorkspace } from "@/features/shell/workspace-context";
-import { batchName, CellInput, clean, pairOf, PriceCells, type PricePair } from "./daily-kit";
+import {
+  batchName,
+  batchOriginText,
+  CellInput,
+  clean,
+  pairOf,
+  PriceCells,
+  type PricePair,
+} from "./daily-kit";
 
 /**
  * Receiving ordered goods (D68, D118, D125): one row per batch that still has order/free due.
@@ -449,6 +457,11 @@ export function ReceiptForm({
                         </option>
                       ))}
                     </select>
+                    {batchOriginText(lot.origin) ? (
+                      <div className="mt-1 text-[10.5px] text-text-muted">
+                        {batchOriginText(lot.origin)}
+                      </div>
+                    ) : null}
                     <div className="mt-1 text-[10.5px] text-text-muted">
                       {t("godown.receipt.due")}{" "}
                       {cartonText(lot.undeliveredPaid, product.piecesPerCarton)}

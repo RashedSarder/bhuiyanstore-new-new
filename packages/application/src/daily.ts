@@ -67,7 +67,14 @@ import { AppError, invalid, parseInput } from "./errors";
 import { hasFieldVisits, postFieldVisits, reverseFieldVisits } from "./field-posting";
 import { listHandoverShorts } from "./handover-short";
 import { isUniqueViolation, runIdempotent } from "./idempotency";
-import { liveOpening, allocationOf, namesFor, rangeRun, runLedger } from "./ledger";
+import {
+  liveOpening,
+  allocationOf,
+  namesFor,
+  rangeRun,
+  runLedger,
+  type ActiveOpening,
+} from "./ledger";
 import { staffCompanyIds } from "./master";
 import { staffRun } from "./staff-ledger";
 import { parseReportRange } from "./report-range";
@@ -2425,6 +2432,7 @@ export async function getDashboardMonthly(
   const canSeeProfit =
     access.permissions.includes("inventory.cost_view") &&
     access.permissions.includes("report.profit_view");
+  const active = await liveOpening(ctx.db, companyId);
   const months = await Promise.all(
     Array.from({ length: 12 }, (_, index) => {
       const month = `${year}-${String(index + 1).padStart(2, "0")}`;
@@ -2436,10 +2444,13 @@ export async function getDashboardMonthly(
             ...(canSeeProfit ? { salesProfit: "0.00" } : {}),
           };
         }
-        const { summary } = await dashboardOf(ctx, access, {
-          from: firstOfMonth(month),
-          to: lastOfMonth(month),
-        });
+        // A month that ends before the cutoff (or any month before an opening is saved) has no
+        // engine run: dashboardOf answers zero sales and no profit figure. Same answer, no queries.
+        if (!active || lastOfMonth(month) < active.cutoffDate) {
+          return { month, totalSales: "0.00" };
+        }
+        const range = { from: firstOfMonth(month), to: lastOfMonth(month) };
+        const { summary } = await dashboardOf(ctx, access, range, active);
         return {
           month,
           totalSales: summary.totalSales,
@@ -2582,6 +2593,8 @@ export async function dashboardOf(
   ctx: AppContext,
   access: CompanyAccess,
   range: { from: string; to: string },
+  /** The company's opening, when the caller has read it already. */
+  known?: ActiveOpening | null,
 ): Promise<{
   summary: DashboardSummary;
   profit: MonthOutput["month"]["profit"] | null;
@@ -2592,7 +2605,7 @@ export async function dashboardOf(
   const canSeeCost = access.permissions.includes("inventory.cost_view");
   const canSeeProfit = canSeeCost && access.permissions.includes("report.profit_view");
   const dates = { gte: toDbDate(range.from), lte: toDbDate(range.to) };
-  const active = await liveOpening(ctx.db, companyId);
+  const active = known === undefined ? await liveOpening(ctx.db, companyId) : known;
   const [run, names, products, sheets, receipts, handoverShorts, postedSheets] = await Promise.all([
     rangeRun(ctx.db, access, range.from, range.to, active),
     ctx.db.staff.findMany({

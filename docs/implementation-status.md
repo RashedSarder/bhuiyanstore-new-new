@@ -6,6 +6,8 @@ Evidence-based progress. Mark an item done only with evidence.
 
 The canonical plan is now [PLAN.md](PLAN.md). The owner approved backend integration (D30).
 
+**2026-12-21** ([manifest](../changes/2026-12-21-history-receipt-amount-free.yaml)): D170 — History → মজুদ shows each receipt's batch and order date(s), and its taka now counts free pieces (equals the order bill); মাল গ্রহণ shows the order date under the batch.
+
 **2026-12-15** ([manifest](../changes/2026-12-15-month-close-setup.yaml)): D169 — সেটআপ → মাস বন্ধ: per-company list of months since go-live with close / reopen buttons (existing rules); `GET /api/v1/companies/:id/months`. Sign-in accepts the Vercel deployment, branch and production origins plus `BETTER_AUTH_TRUSTED_ORIGINS` ([manifest](../changes/2026-12-14-auth-trusted-origins.yaml)).
 
 **2026-12-14** ([manifest](../changes/2026-12-14-month-compare.yaml)): D168 — new sidebar module মাস তুলনা (after হিস্ট্রি; সেটআপ now Alt+9): two months, labelled by month name, posted DSR sales side by side (totals, per product, per SR) with পার্থক্য (খ − ক) and % change; same figures as History → ডিএসআর শিট; running month marked অসম্পূর্ণ; প্রফিট needs cost + profit view; Manager sees it (no profit columns). New `GET /history/month-compare?a&b`. No migration.

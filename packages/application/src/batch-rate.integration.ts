@@ -7,6 +7,7 @@ import { staffRoles } from "./configuration";
 import type { AppContext } from "./context";
 import { getDayView, postDsrDay, postStockEntries, saveDsrDay } from "./daily";
 import { AppError } from "./errors";
+import { listHistoryStockEntries } from "./history";
 import { createProduct } from "./products";
 import { createStaff } from "./staff";
 import { contextFor, resetTestSchema, saveWholeOpening, testDatabase } from "./test-support";
@@ -269,6 +270,13 @@ describe("D152: a changed rate opens the next batch", () => {
     });
     const now = await row(today);
     expect(now.batches.map((b) => [b.seq, b.quantity])).toEqual([[3, "123"]]);
+    // D170: batch 3 took over batch 2's due, so it shows the day batch 2 was ordered.
+    const origin = { orderDates: ["2026-08-05"], openingDue: false };
+    expect(now.lots.map((l) => [l.seq, l.origin])).toEqual([[3, origin]]);
+    const history = await listHistoryStockEntries(ctx, company, "stock", { date: today });
+    expect(history.items.map((i) => [i.batchSeq, i.batchOrigin, i.amount])).toEqual([
+      [3, origin, "528.00"],
+    ]);
   });
 
   it("the batch history lists every batch with its rate and status", async () => {

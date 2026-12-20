@@ -632,6 +632,20 @@ export const lineAllocationSchema = z.object({
 export type LineAllocation = z.infer<typeof lineAllocationSchema>;
 
 /**
+ * D170: when a batch's goods were ordered, up to the document's date. A batch takes every order at
+ * its prices (D68), so it may have several dates; a rate-change batch (D152) has those of the
+ * batches it replaced.
+ */
+export const batchOriginSchema = z.object({
+  /** Dates of the batch's posted orders, oldest first. */
+  orderDates: z.array(businessDateSchema),
+  /** The opening stock left goods due from the company in this batch (ordered before go-live). */
+  openingDue: z.boolean(),
+});
+
+export type BatchOrigin = z.infer<typeof batchOriginSchema>;
+
+/**
  * D68 / D118: one stored batch (order lot) of a product with its current per-piece prices and the
  * pieces still due from the company on the date (`undelivered` = paid + free). `costPrice` is null
  * without cost view.
@@ -647,6 +661,8 @@ export const productLotSchema = z.object({
   undeliveredPaid: money,
   /** Free pieces still due on this batch (D118). */
   undeliveredFree: money,
+  /** D170: when its goods were ordered. */
+  origin: batchOriginSchema,
 });
 
 export type ProductLot = z.infer<typeof productLotSchema>;
