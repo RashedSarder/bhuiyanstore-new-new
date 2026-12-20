@@ -1,6 +1,6 @@
 "use client";
 
-import type { DayView } from "@bsd/contracts";
+import type { BatchOrigin, DayView } from "@bsd/contracts";
 import {
   cartonFromPiece,
   pieceFromCarton,
@@ -8,7 +8,7 @@ import {
   toDecimal,
   todayBusinessDate,
 } from "@bsd/domain";
-import { formatBusinessDate, formatCount, normalizeDigits, t } from "@bsd/i18n";
+import { formatBusinessDate, formatCount, formatShortDate, normalizeDigits, t } from "@bsd/i18n";
 import { useSyncExternalStore } from "react";
 import { Button } from "@/components/button";
 import { tdClass } from "@/components/data-table";
@@ -186,6 +186,18 @@ export const clean = (value: string) => normalizeDigits(value).trim();
 export function batchName(batch: { key?: string | undefined; seq: number }): string {
   const auto = batch.key?.startsWith("auto:") ?? false;
   return `${t(auto ? "batch.auto" : "batch.label")} ${formatCount(batch.seq)}`;
+}
+
+/** D170: when a batch's goods were ordered, e.g. "অর্ডার: ১৬ নভে, ২০২৬"; blank when unknown. */
+export function batchOriginText(origin: BatchOrigin | null): string {
+  if (!origin) return "";
+  const parts = [
+    ...(origin.openingDue ? [t("batch.openingDue")] : []),
+    ...(origin.orderDates.length
+      ? [`${t("batch.orderedOn")}: ${origin.orderDates.map(formatShortDate).join(" · ")}`]
+      : []),
+  ];
+  return parts.join(" · ");
 }
 
 /** Goods that came without an order at no cost (company free goods, replacements; D49). */

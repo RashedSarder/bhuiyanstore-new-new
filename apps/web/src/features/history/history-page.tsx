@@ -43,6 +43,7 @@ import {
   useReverseMoneyEntry,
   useReverseStockEntry,
 } from "@/data/queries";
+import { batchName, batchOriginText } from "@/features/daily/daily-kit";
 import { OrderPaymentMethod as OrderPaymentMethodFields } from "@/features/daily/order-payment-method";
 import { NavGate } from "@/features/shell/nav-gate";
 import { DsrSrMonthHistory } from "./dsr-sr-month";
@@ -498,6 +499,7 @@ function StockEntryTable({
   items,
   showDateColumn,
   showFree,
+  showBatch = false,
   canDelete,
   onDelete,
 }: {
@@ -505,6 +507,8 @@ function StockEntryTable({
   showDateColumn: boolean;
   /** Orders and stock (receipt) history: free pieces as their own column (D118). */
   showFree: boolean;
+  /** Stock (receipt) history: the batch and the day its goods were ordered (D170). */
+  showBatch?: boolean;
   canDelete: boolean;
   onDelete: (id: string) => Promise<unknown>;
 }) {
@@ -524,6 +528,11 @@ function StockEntryTable({
             <th scope="col" className={thClass}>
               {t("godown.column.product")}
             </th>
+            {showBatch ? (
+              <th scope="col" className={thClass}>
+                {t("godown.posted.batch")}
+              </th>
+            ) : null}
             <th scope="col" className={thNum}>
               {t("common.cartons")}
             </th>
@@ -557,6 +566,14 @@ function StockEntryTable({
               <td className={tdClass}>
                 {entry.sku} · {entry.productName}
               </td>
+              {showBatch ? (
+                <td className={tdClass}>
+                  {entry.batchSeq === null ? "—" : batchName({ seq: entry.batchSeq })}
+                  <span className="block text-[10.5px] text-text-muted">
+                    {batchOriginText(entry.batchOrigin)}
+                  </span>
+                </td>
+              ) : null}
               <td className={tdNum}>{toBengaliDigits(entry.cartons)}</td>
               <td className={tdNum}>{toBengaliDigits(entry.loosePieces)}</td>
               {showFree ? (
@@ -716,6 +733,7 @@ function StockDateCardHistory({
               items={list.data.items}
               showDateColumn={false}
               showFree
+              showBatch={group === "stock"}
               canDelete={canDelete}
               onDelete={(id) => reverse.mutateAsync(id)}
             />

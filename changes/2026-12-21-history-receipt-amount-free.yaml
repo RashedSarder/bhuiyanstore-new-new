@@ -1,0 +1,33 @@
+id: 2026-12-21-history-receipt-amount-free
+reason: History → মজুদ showed a receipt's taka below the order bill whenever the order had free goods. The batch cost is bill ÷ (paid + free) (D68, 2026-11-08), but stockEntryAmount valued a receipt as paid pieces × cost, leaving the free pieces out. It now values paid + free pieces, so a full receipt equals its order bill. The stored batch cost and the receipt form were already correct. D170 - the same table also shows the batch and the day its goods were ordered, and the receipt form shows that date under the batch picker.
+owners: [domain, contracts, application, i18n, web]
+changedDefinitionIds:
+  - packages/domain/src/stock-entry-display.ts (StockEntryDisplayInput.freePieces; receipt amount = (pieces + freePieces) × costPrice)
+  - packages/application/src/history.ts (lineMetrics passes freePieces; receipts carry batchOrigin)
+  - packages/application/src/batches.ts (batchOrigins; productLots returns origin)
+  - packages/contracts/src/daily.ts (batchOriginSchema; productLotSchema.origin)
+  - packages/contracts/src/history.ts (historyStockLineSchema.batchOrigin)
+  - packages/i18n/src/bn.ts (batch.orderedOn, batch.openingDue)
+affectedActionIds: [none]
+affectedResources:
+  - GET /api/v1/companies/{companyId}/history/stock-entries
+  - GET day view (products.lots.origin)
+affectedMetrics:
+  - History receipt "amount" column and its day total (display only; no ledger, stock value or batch cost changed)
+affectedUi: [history/stock, godown receipt form]
+schemaMigration: none
+backfill: not-applicable
+historicalPolicy: recomputed on read; past receipts with free pieces now show the higher amount
+contractCompatibility: additive response fields
+cacheAndProjectionPlan: unchanged
+securityReview: none needed; same permission check and query
+knownGaps:
+  - A batch holding several orders lists all their dates; a receipt is not linked to one order
+  - eslint reports 4 existing no-non-null-assertion errors in receipt-form.tsx (previewCost), not from this change
+tests:
+  - pnpm test (unit, all packages)
+  - pnpm test:integration batch-rate phase-l
+  - pnpm check:types
+  - prettier --check on changed files
+rollout: deploy
+recovery: revert the commit

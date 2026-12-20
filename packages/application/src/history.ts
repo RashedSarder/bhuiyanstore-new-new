@@ -7,6 +7,7 @@ import {
   historyStockDateSummariesSchema,
   historyStockKindGroups,
   historyStockPageSchema,
+  type BatchOrigin,
   type HistoryMoneyKindGroup,
   type HistoryPageQuery,
   type HistoryStatusFilter,
@@ -23,6 +24,7 @@ import {
   sumQuantities,
 } from "@bsd/domain";
 import { requirePermission } from "./access";
+import { batchOrigins } from "./batches";
 import type { AppContext } from "./context";
 import { fromDbDate, toDbDate } from "./dates";
 import { invalid, parseInput } from "./errors";
@@ -105,6 +107,7 @@ function lineMetrics(row: StockRow, canSeeCost: boolean) {
   const amount = stockEntryAmount({
     kind: row.kind,
     pieces: basePieces,
+    freePieces: row.freePieces === null ? null : plain(row.freePieces),
     cartonRate: row.cartonRate === null ? null : plain(row.cartonRate),
     piecesPerCarton: ppc === null ? null : String(ppc),
     costPrice: row.kind === "receipt" && !canSeeCost ? null : costPrice,
@@ -120,7 +123,11 @@ function lineMetrics(row: StockRow, canSeeCost: boolean) {
   };
 }
 
-function toHistoryStockLine(row: StockRow, canSeeCost: boolean) {
+function toHistoryStockLine(
+  row: StockRow,
+  canSeeCost: boolean,
+  originOf: (batchId: string, to: string) => BatchOrigin,
+) {
   const metrics = lineMetrics(row, canSeeCost);
   return {
     id: row.id,
@@ -147,6 +154,9 @@ function toHistoryStockLine(row: StockRow, canSeeCost: boolean) {
     cartons: metrics.cartons,
     loosePieces: metrics.loosePieces,
     amount: metrics.amount,
+    // D170: which day's order the received batch came from.
+    batchOrigin:
+      row.kind === "receipt" && row.batchId ? originOf(row.batchId, fromDbDate(row.date)) : null,
   };
 }
 
@@ -178,8 +188,13 @@ export async function listHistoryStockEntries(
       take: pageSize,
     }),
   ]);
+  const originOf = await batchOrigins(
+    ctx.db,
+    companyId,
+    rows.flatMap((row) => (row.kind === "receipt" && row.batchId ? [row.batchId] : [])),
+  );
   return historyStockPageSchema.parse({
-    items: rows.map((row) => toHistoryStockLine(row, canSeeCost)),
+    items: rows.map((row) => toHistoryStockLine(row, canSeeCost, originOf)),
     total,
     page,
     pageSize,

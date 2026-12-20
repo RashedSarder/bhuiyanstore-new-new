@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { orderBatchCostPrice } from "./batch-lots";
 import {
   stockEntryAmount,
   stockEntryCartonParts,
@@ -33,6 +34,26 @@ describe("stockEntryAmount", () => {
     ).toBe("55.00");
   });
 
+  it("values a receipt's free pieces too, so it equals the order bill", () => {
+    // 5 cartons of 12 at 3600 = 18,000 for 60 paid + 5 free; batch cost = 18000 / 65.
+    expect(
+      stockEntryAmount({
+        kind: "receipt",
+        pieces: "60",
+        freePieces: "5",
+        cartonRate: null,
+        piecesPerCarton: "12",
+        costPrice: orderBatchCostPrice({
+          paid: "60",
+          free: "5",
+          cartonRate: "3600",
+          piecesPerCarton: "12",
+        }),
+        unitPrice: null,
+      }),
+    ).toBe("18000.00");
+  });
+
   it("treats incentive as zero value", () => {
     expect(
       stockEntryAmount({
@@ -63,8 +84,8 @@ describe("stockEntryOrderCartons", () => {
     expect(stockEntryOrderCartons("50", "24")).toBe("2");
     expect(stockEntryOrderCartons("24", "24")).toBe("1");
     expect(stockEntryOrderCartons("10", null)).toBe("0");
-    expect(sumCartons([stockEntryOrderCartons("48", "24"), stockEntryOrderCartons("24", "12")])).toBe(
-      "4",
-    );
+    expect(
+      sumCartons([stockEntryOrderCartons("48", "24"), stockEntryOrderCartons("24", "12")]),
+    ).toBe("4");
   });
 });

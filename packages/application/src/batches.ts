@@ -1,4 +1,4 @@
-import type { ProductLot } from "@bsd/contracts";
+import type { BatchOrigin, ProductLot } from "@bsd/contracts";
 import {
   batchDueParts,
   samePiecePrice,
@@ -460,6 +460,66 @@ export async function batchDueDetail(
   );
 }
 
+/**
+ * D170: when each batch's goods were ordered, for documents dated up to a day: its posted orders
+ * (and those of the batches a rate change replaced, D152) and whether the opening left goods due
+ * in it. With `batchIds`, only those batches and the ones they replaced are read.
+ */
+export async function batchOrigins(
+  db: Db,
+  companyId: string,
+  batchIds?: readonly string[],
+): Promise<(batchId: string, to: string) => BatchOrigin> {
+  if (batchIds?.length === 0) return () => ({ orderDates: [], openingDue: false });
+  const linked = await db.productBatch.findMany({
+    where: { companyId, OR: [{ source: "opening" }, { replacesBatchId: { not: null } }] },
+    select: { id: true, productId: true, source: true, replacesBatchId: true },
+  });
+  const replaced = new Map(linked.map((b) => [b.id, b.replacesBatchId]));
+  /** The batch and every batch it replaced, newest first. */
+  const chainOf = (id: string): string[] => {
+    const chain: string[] = [];
+    for (let at: string | null = id; at !== null && !chain.includes(at);) {
+      chain.push(at);
+      at = replaced.get(at) ?? null;
+    }
+    return chain;
+  };
+  const [orders, openingLines] = await Promise.all([
+    db.stockEntry.findMany({
+      where: {
+        companyId,
+        kind: "order",
+        status: "posted",
+        batchId: batchIds ? { in: [...new Set(batchIds.flatMap(chainOf))] } : { not: null },
+      },
+      select: { batchId: true, date: true },
+    }),
+    db.openingStockLine.findMany({
+      where: { session: { companyId }, dueFromCompany: { gt: 0 } },
+      select: { productId: true },
+    }),
+  ]);
+  const dates = new Map<string, Set<string>>();
+  for (const o of orders) {
+    if (!o.batchId) continue;
+    const own = dates.get(o.batchId) ?? new Set<string>();
+    dates.set(o.batchId, own.add(fromDbDate(o.date)));
+  }
+  const dueProducts = new Set(openingLines.map((l) => l.productId));
+  const openingDue = new Set(
+    linked.flatMap((b) => (b.source === "opening" && dueProducts.has(b.productId) ? [b.id] : [])),
+  );
+  return (batchId, to) => {
+    const chain = chainOf(batchId);
+    const all = new Set(chain.flatMap((id) => [...(dates.get(id) ?? [])]));
+    return {
+      orderDates: [...all].filter((d) => d <= to).sort(),
+      openingDue: chain.some((id) => openingDue.has(id)),
+    };
+  };
+}
+
 export type RateChangeRow = {
   /** The new batch. */
   key: string;
@@ -697,7 +757,7 @@ export async function productLots(
   canSeeCost: boolean,
 ): Promise<Map<string, ProductLot[]>> {
   const dbDate = toDbDate(date);
-  const [batches, due] = await Promise.all([
+  const [batches, due, originOf] = await Promise.all([
     // D152: not a batch archived on or before `date`, nor one a later rate change starts.
     db.productBatch.findMany({
       where: {
@@ -711,6 +771,7 @@ export async function productLots(
       orderBy: [{ productId: "asc" }, { seq: "asc" }],
     }),
     batchDueDetail(db, companyId, date),
+    batchOrigins(db, companyId),
   ]);
   const latest = new Map<string, number>();
   for (const b of batches) latest.set(b.productId, b.seq);
@@ -735,6 +796,7 @@ export async function productLots(
       undelivered: parts.undelivered,
       undeliveredPaid: parts.undeliveredPaid,
       undeliveredFree: parts.undeliveredFree,
+      origin: originOf(b.id, date),
     });
     out.set(b.productId, list);
   }
