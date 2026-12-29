@@ -61,9 +61,11 @@ export function OrderPaymentMethod({
     }
   }
 
+  // In চেক mode the whole control takes its own line under the date bar; the পেমেন্ট select, the
+  // cheque picker or the create box then sit side by side on that line (wrapping only when narrow).
   return (
     <div className={`flex min-w-0 flex-col gap-3 ${method === "check" ? "basis-full" : ""}`}>
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-start gap-3">
         {/* Same label+control stack as OrderFunding so the two controls share one baseline. */}
         <label className="flex w-56 shrink-0 flex-col gap-1 text-sm">
           <span className="text-xs font-medium text-text-muted">
@@ -120,69 +122,69 @@ export function OrderPaymentMethod({
             </button>
           </label>
         ) : null}
-      </div>
-      {showCreate ? (
-        <div className="flex max-w-xl flex-col gap-2 rounded-xl border border-border bg-surface-muted/40 p-3">
-          <p className="text-xs text-text-muted">
-            {empty ? t("companyCheck.pickerEmptyCreate") : t("companyCheck.pickerCreateHint")}
-          </p>
-          {error ? (
-            <p className="text-sm text-error" role="alert">
-              {error}
+        {showCreate ? (
+          <div className="flex min-w-[28rem] flex-1 flex-col gap-2 rounded-xl border border-border bg-surface-muted/40 p-3">
+            <p className="text-xs text-text-muted">
+              {empty ? t("companyCheck.pickerEmptyCreate") : t("companyCheck.pickerCreateHint")}
             </p>
-          ) : null}
-          <div className="flex flex-wrap items-end gap-2">
-            <Field
-              id="order-check-bank"
-              label={t("companyCheck.bankName")}
-              className="min-w-[10rem] flex-1"
-            >
-              <input
+            {error ? (
+              <p className="text-sm text-error" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap items-end gap-2">
+              <Field
                 id="order-check-bank"
-                value={bankName}
-                placeholder={t("companyCheck.bankNamePlaceholder")}
-                onChange={(event) => setBankName(event.target.value)}
-                className={inputClass}
-                autoComplete="off"
-              />
-            </Field>
-            <Field
-              id="order-check-number"
-              label={t("companyCheck.checkNumber")}
-              className="min-w-[10rem] flex-1"
-            >
-              <input
+                label={t("companyCheck.bankName")}
+                className="min-w-[10rem] flex-1"
+              >
+                <input
+                  id="order-check-bank"
+                  value={bankName}
+                  placeholder={t("companyCheck.bankNamePlaceholder")}
+                  onChange={(event) => setBankName(event.target.value)}
+                  className={inputClass}
+                  autoComplete="off"
+                />
+              </Field>
+              <Field
                 id="order-check-number"
-                value={checkNumber}
-                placeholder={t("companyCheck.checkNumberPlaceholder")}
-                onChange={(event) => setCheckNumber(event.target.value)}
-                className={inputClass}
-                autoComplete="off"
-              />
-            </Field>
-            <Button
-              variant="primary"
-              className="px-3 py-2 text-sm"
-              disabled={create.isPending}
-              onClick={() => void submitCreate()}
-            >
-              {create.isPending ? t("common.saving") : t("companyCheck.pickerCreateSubmit")}
-            </Button>
-            {!empty ? (
+                label={t("companyCheck.checkNumber")}
+                className="min-w-[10rem] flex-1"
+              >
+                <input
+                  id="order-check-number"
+                  value={checkNumber}
+                  placeholder={t("companyCheck.checkNumberPlaceholder")}
+                  onChange={(event) => setCheckNumber(event.target.value)}
+                  className={inputClass}
+                  autoComplete="off"
+                />
+              </Field>
               <Button
+                variant="primary"
                 className="px-3 py-2 text-sm"
                 disabled={create.isPending}
-                onClick={() => {
-                  setCreating(false);
-                  setError(undefined);
-                }}
+                onClick={() => void submitCreate()}
               >
-                {t("common.cancel")}
+                {create.isPending ? t("common.saving") : t("companyCheck.pickerCreateSubmit")}
               </Button>
-            ) : null}
+              {!empty ? (
+                <Button
+                  className="px-3 py-2 text-sm"
+                  disabled={create.isPending}
+                  onClick={() => {
+                    setCreating(false);
+                    setError(undefined);
+                  }}
+                >
+                  {t("common.cancel")}
+                </Button>
+              ) : null}
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </div>
   );
 }
