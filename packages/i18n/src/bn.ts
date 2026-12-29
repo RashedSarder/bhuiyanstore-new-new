@@ -1897,6 +1897,8 @@ export const bn = {
   "validation.orderFund.dateTooEarly":
     "তারিখ অর্ডারের বা তার শেষ খাত বদলের তারিখের আগে হতে পারে না",
   "validation.orderFund.unsupported": "এই অর্ডারে ভাগ করার মতো কোনো বিল নেই",
+  "validation.orderFund.moneyUsed":
+    "এই টাকা অর্ডারে ব্যবহার হয়ে গেছে — তাই এন্ট্রি মোছা বা টাকা কমানো যাবে না",
   "validation.orderFund.reverseBlocked":
     "এই অর্ডারের খাত ভাগ করা আছে — আগে «খাত ভাগ করুন» দিয়ে খাতের টাকা কমান, তারপর মুছুন",
   "companyAccount.pdf": "PDF ডাউনলোড",

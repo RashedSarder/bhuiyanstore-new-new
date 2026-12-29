@@ -3,10 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCompany } from "./companies";
 import type { AppContext } from "./context";
 import {
+  correctMoneyEntry,
   correctOrderPayment,
   getDayView,
   postMoneyEntry,
   postStockEntries,
+  reverseMoneyEntry,
   reverseStockEntry,
 } from "./daily";
 import { AppError } from "./errors";
@@ -223,5 +225,36 @@ describe("D171: order fund amounts", () => {
       "",
       "validation.orderFund.cashOnly",
     );
+  });
+
+  // Incentive now: 30,000 received 09-05, 15,000 of it in the August order (lowest day 10,000).
+  it("keeps received money that orders used from being deleted or lowered", async () => {
+    const used = "validation.orderFund.moneyUsed";
+    const receipt = must(
+      await db.moneyEntry.findFirst({
+        where: { kind: "companyIncentiveReceipt", status: "posted" },
+      }),
+    ).id;
+    const lower = (id: string, amount: string) =>
+      correctMoneyEntry(ctx, company, id, {
+        date: "2026-09-05",
+        kind: "companyIncentiveReceipt",
+        amount,
+      });
+    await expectField(reverseMoneyEntry(ctx, company, receipt), "", used);
+    await expectField(lower(receipt, "19999"), "amount", used);
+    expect(await balances("2026-09-09")).toEqual([80000, 0, 15000]);
+    const lowered = await lower(receipt, "20000");
+    expect(await balances("2026-09-06")).toEqual([70000, 0, 0]);
+    await expectField(reverseMoneyEntry(ctx, company, lowered.id), "", used);
+
+    // Other money in the part covers the orders: an unused receipt can still go.
+    const spare = await postMoneyEntry(ctx, company, {
+      date: "2026-09-05",
+      kind: "companyIncentiveReceipt",
+      amount: "5000",
+    });
+    await reverseMoneyEntry(ctx, company, spare.id);
+    expect(await balances("2026-09-06")).toEqual([70000, 0, 0]);
   });
 });

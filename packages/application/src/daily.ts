@@ -52,6 +52,7 @@ import {
   dashboardTotals,
   srCost as srCostOf,
   orderBatchCostPrice,
+  moneyKindFund,
   orderLineBill,
   splitFundsOverLines,
   pieceFromCarton,
@@ -104,6 +105,7 @@ import {
   reverseOrderShifts,
 } from "./company-check";
 import {
+  assertFundMoneyUnused,
   assertFundsAvailable,
   reverseFundShifts,
   settleFundShiftsOnReverse,
@@ -770,6 +772,8 @@ export async function reverseStockEntry(
       if (!row) throw invalid("", "validation.daily.notFound");
       if (row.status !== "posted") throw invalid("", "validation.daily.alreadyReversed");
       await postingGuard(tx, companyId, fromDbDate(row.date));
+      // D171: its damage money may already pay an order.
+      if (row.kind === "floorDamageDeposit") await assertFundMoneyUnused(tx, access, row);
       const updated = await tx.stockEntry.updateMany({
         where: { id: entryId, status: "posted" },
         data: { status: "reversed", reversedAt: new Date(), reversedById: ctx.actor.userId },
@@ -2174,6 +2178,11 @@ export async function correctMoneyEntry(
         if (handoverBound(request.kind)) {
           await assertDateHandoverEditable(tx, ctx, companyId, date);
         }
+        // D171: received money already used by orders may not be lowered.
+        if (moneyKindFund(rowKind)) {
+          const fund = moneyKindFund(request.kind);
+          await assertFundMoneyUnused(tx, access, row, fund ? { [fund]: request.amount } : {});
+        }
         const reversed = await tx.moneyEntry.updateMany({
           where: { id: entryId, status: "posted" },
           data: { status: "reversed", reversedAt: new Date(), reversedById: ctx.actor.userId },
@@ -2223,6 +2232,8 @@ export async function reverseMoneyEntry(
       if (handoverBound(row.kind as MoneyEntryKind)) {
         await assertDateHandoverEditable(tx, ctx, companyId, date);
       }
+      // D171: received money already used by orders may not go away.
+      if (moneyKindFund(row.kind as MoneyEntryKind)) await assertFundMoneyUnused(tx, access, row);
       const updated = await tx.moneyEntry.updateMany({
         where: { id: entryId, status: "posted" },
         data: { status: "reversed", reversedAt: new Date(), reversedById: ctx.actor.userId },

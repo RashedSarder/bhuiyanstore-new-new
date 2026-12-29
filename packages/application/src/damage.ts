@@ -27,6 +27,7 @@ import { fromDbDate, toDbDate } from "./dates";
 import { AppError, invalid, parseInput } from "./errors";
 import { runIdempotent } from "./idempotency";
 import { plain } from "./numeric";
+import { assertFundMoneyUnused } from "./order-funding";
 import { packOn } from "./products";
 import { ensureStockCovers } from "./stock-guard";
 
@@ -417,6 +418,8 @@ export async function reverseDamageEvent(
       );
       const negative = Object.values(progress).some((v) => v.startsWith("-"));
       if (negative) throw invalid("", "validation.damage.reverseLaterFirst");
+      // D171: its refund may already pay an order.
+      if (live.kind === "companyRefund") await assertFundMoneyUnused(tx, access, live);
       const updated = await tx.damageEvent.updateMany({
         where: { id: eventId, status: "posted" },
         data: { status: "reversed", reversedAt: new Date(), reversedById: ctx.actor.userId },

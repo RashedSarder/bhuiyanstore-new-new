@@ -6,6 +6,7 @@ import {
 } from "@bsd/contracts";
 import {
   fundHeadroom,
+  fundMoneyUsed,
   monthOf,
   orderFundShift,
   orderFundingOf,
@@ -94,6 +95,25 @@ export async function assertFundsAvailable(
   const result = orderFundingPreview(bill, amounts, available);
   if (!result.ok) throw invalid("funds", ISSUE[result.reason]);
   return { damage: result.damage, incentive: result.incentive };
+}
+
+/**
+ * D171: money received into a balance part (a রিসিভ, a damage refund) may not be deleted, reversed
+ * or lowered once orders used it. Call before the row changes; `keeps` is what a correction puts
+ * back into the parts on the same date.
+ */
+export async function assertFundMoneyUnused(
+  tx: Tx,
+  access: CompanyAccess,
+  row: { id: string; date: Date },
+  keeps?: OrderFundAmounts,
+): Promise<void> {
+  const date = fromDbDate(row.date);
+  const runs = await runsFrom(tx, access, date);
+  const entries = runs.flatMap((run) => run.output.companyEntries);
+  if (fundMoneyUsed(entries, row.id, availableIn(runs, date), keeps)) {
+    throw invalid(keeps ? "amount" : "", "validation.orderFund.moneyUsed");
+  }
 }
 
 /** Undoes every later fund change of an order (its payment changed, or it was reversed). */

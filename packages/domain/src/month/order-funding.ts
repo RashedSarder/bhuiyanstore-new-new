@@ -1,5 +1,6 @@
 import { Decimal, toDecimal, type DecimalInput } from "../decimal";
 import { roundSettlement } from "../money";
+import { MONEY_KIND_EFFECTS } from "./money-kinds";
 import { companyFunds, type CompanyEntryResult, type CompanyFund, type FundAmounts } from "./types";
 
 const ZERO = new Decimal(0);
@@ -136,6 +137,38 @@ export function fundHeadroom(
   const lowest = (fund: CompanyFund) =>
     Decimal.max(ZERO, Decimal.min(start[fund], ...[...dayEnds.values()].map((d) => d[fund])));
   return { damage: lowest("damage").toString(), incentive: lowest("incentive").toString() };
+}
+
+/** D171: the balance part a money entry of this kind raises; null when it raises none. */
+export function moneyKindFund(kind: keyof typeof MONEY_KIND_EFFECTS): CompanyFund | null {
+  const company = MONEY_KIND_EFFECTS[kind].company;
+  if (company === "damage") return "damage";
+  return company === "incentive" || company === "rebate" ? "incentive" : null;
+}
+
+/**
+ * D171: whether orders already used the money posted row `ref` brought into a balance part, so
+ * that taking it away (or lowering it to `keeps`) would leave a day short from its date on.
+ */
+export function fundMoneyUsed(
+  entries: readonly CompanyEntryResult[],
+  ref: string,
+  headroom: Readonly<Record<CompanyFund, DecimalInput>>,
+  keeps: FundAmounts = {},
+): boolean {
+  const raised: Parts = { damage: ZERO, incentive: ZERO };
+  for (const entry of entries) {
+    if (entry.ref !== ref || entry.pending) continue;
+    if (entry.kind === "damageReceived" || entry.kind === "damageRefund") {
+      raised.damage = raised.damage.add(entry.amount);
+    } else if (entry.kind === "incentiveReceived" || entry.kind === "rebate") {
+      raised.incentive = raised.incentive.add(entry.amount);
+    }
+  }
+  return companyFunds.some((fund) => {
+    const loss = raised[fund].sub(toDecimal(keeps[fund] ?? "0"));
+    return loss.gt(0) && loss.gt(toDecimal(headroom[fund]));
+  });
 }
 
 /**

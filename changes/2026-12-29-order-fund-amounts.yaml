@@ -17,6 +17,8 @@ changes:
     balance parts at posting and at TSM approval; line reverse and পেমেন্ট বদলান settle the fund
     changes; নগদ saved as নগদ keeps the split; ledger and engine-cache fingerprint read
     company_fund_shift"
+  - "packages/domain + application: money received into a part cannot be deleted, reversed or lowered
+    once orders used it (fundMoneyUsed, assertFundMoneyUnused)"
   - "apps/web: amount fields beside জমা থেকে on the order page; খাত ভাগ করুন dialog on History →
     অর্ডার; stock-entries/:id/funding route"
   - "packages/i18n: fund texts"
