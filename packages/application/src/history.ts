@@ -54,6 +54,14 @@ function dateWhere(date: string | undefined): { date?: Date } {
   return { date: toDbDate(date) };
 }
 
+/** One calendar month `YYYY-MM`: from its first day up to, not including, the next month's first. */
+function monthWhere(month: string | undefined): { date?: { gte: Date; lt: Date } } {
+  if (!month) return {};
+  const [year, mon] = month.split("-").map(Number) as [number, number];
+  const next = new Date(Date.UTC(year, mon, 1)).toISOString().slice(0, 10);
+  return { date: { gte: toDbDate(`${month}-01`), lt: toDbDate(next) } };
+}
+
 const iso = (value: Date | null) => (value ? value.toISOString() : null);
 
 const stockInclude = {
@@ -88,6 +96,7 @@ const VIEW: Record<HistoryStockKindGroup | HistoryMoneyKindGroup | "dsrSheets", 
   staffCash: "finance.view",
   srCash: "sr_loan.view",
   expenses: "finance.view",
+  rebate: "finance.view",
   dsrSheets: "sale.view",
 };
 
@@ -346,11 +355,11 @@ export async function listHistoryMoneyEntries(
   await requirePermission(ctx, companyId, VIEW[group]);
   const kinds = historyMoneyKindGroups[group];
   if (!kinds) throw invalid("group", "validation.history.unknownGroup");
-  const { page, pageSize, skip, date, status } = pageQuery(query);
+  const { page, pageSize, skip, date, month, status } = pageQuery(query);
   const where = {
     companyId,
     kind: { in: [...kinds] },
-    ...dateWhere(date),
+    ...(date ? dateWhere(date) : monthWhere(month)),
     ...statusWhere(status),
   };
   const [total, rows] = await Promise.all([

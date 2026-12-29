@@ -2041,8 +2041,9 @@ async function insertMoneyEntry(
     if (!sheetOwner) throw invalid("sheetStaffId", "validation.daily.staffNotAssigned");
   }
   await checkOwedLimits(tx, access, request, allocation);
-  if (request.kind === "rebateClaim") {
-    const billed = toDecimal(request.pieces ?? "0")
+  // Amount-only rebate (old claim): no pieces/rate, so nothing to check against the amount.
+  if (request.kind === "rebateClaim" && request.pieces !== undefined) {
+    const billed = toDecimal(request.pieces)
       .mul(request.unitRate ?? "0")
       .toDecimalPlaces(2)
       .toFixed(2);

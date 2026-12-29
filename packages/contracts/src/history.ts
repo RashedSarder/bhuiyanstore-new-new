@@ -38,6 +38,14 @@ export const historyPageQuerySchema = z.object({
     (v) => (v === undefined || v === null || v === "" ? undefined : v),
     businessDateSchema.optional(),
   ),
+  /** Money history only: one calendar month `YYYY-MM`; ignored when `date` is set. */
+  month: z.preprocess(
+    (v) => (v === undefined || v === null || v === "" ? undefined : v),
+    z
+      .string()
+      .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+      .optional(),
+  ),
   /** UI default is posted; send `all` for every status. Omit also means posted (server). */
   status: statusFilterSchema,
 });
@@ -139,6 +147,8 @@ export const historyMoneyKindGroups = {
   // D155: মাসিক খরচ shows with the daily operating cost (its kind label tells them apart).
   // D162: অডিট too (the kind label and note tell them apart).
   expenses: ["expense", "monthlyExpense", "auditExpense"],
+  // রিবেট ক্লেইম by month, including পুরোনো রিবেট (amount only, no pieces).
+  rebate: ["rebateClaim"],
 } as const;
 
 export type HistoryMoneyKindGroup = keyof typeof historyMoneyKindGroups;

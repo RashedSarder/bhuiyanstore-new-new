@@ -137,6 +137,7 @@ function historyParams(query: HistoryPageQuery): URLSearchParams {
   // Always send status so the UI default (posted) cannot be dropped by a stale client bundle.
   params.set("status", query.status ?? "posted");
   if (query.date) params.set("date", query.date);
+  if (query.month) params.set("month", query.month);
   return params;
 }
 

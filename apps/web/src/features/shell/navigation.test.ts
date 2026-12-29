@@ -102,6 +102,7 @@ describe("hubs", () => {
       "history/staff-cash",
       "history/sr-cash",
       "history/expenses",
+      "history/rebate",
       "history/company-checks",
       "history/dsr-sheets",
       "history/targets",

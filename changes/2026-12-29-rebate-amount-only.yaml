@@ -1,0 +1,21 @@
+id: 2026-12-29-rebate-amount-only
+reason: >-
+  Old rebate claims (পুরোনো রিবেট) are known only by their taka amount, not pieces × rate. A rebate
+  row may now be entered with product, date and amount only (cartons, pieces and rate left empty).
+  Rows with pieces or rate keep the pieces × rate rule (D105).
+owners: [contracts, application, web, i18n]
+changes:
+  - "packages/contracts: rebateClaim pieces and unitRate are optional together; one without the other is refused, neither means an amount-only rebate"
+  - "packages/application: insertMoneyEntry checks amount = pieces × unitRate only when pieces are sent; stores NULL pieces/unit_rate otherwise"
+  - "apps/web company-deposit-page.tsx: rebate row gets an amount input when cartons, pieces and rate are empty; posts no pieces/rate for it"
+  - "packages/i18n: deposit.rebate.amountOnlyHint"
+affectedActionIds: []
+financialImpact: >-
+  An amount-only rebate adds its typed taka to the company incentive part, exactly like a rebate with
+  pieces × rate of the same amount. No domain rule changes. Existing rebate rows are unchanged.
+backfill: none
+tests:
+  - "no new test added; type-check of contracts, application and web passes"
+rollout: "deploy the app (no migration: pieces and unit_rate are already nullable)"
+recovery: >-
+  Revert the commit. Amount-only rebate rows (pieces IS NULL) remain valid stored data.

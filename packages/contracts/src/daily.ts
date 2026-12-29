@@ -583,7 +583,11 @@ export const moneyEntryPostRequestSchema = z
     if (value.kind === "auditExpense" && value.note === "") {
       ctx.addIssue({ code: "custom", path: ["note"], message: "validation.audit.reasonRequired" });
     }
-    if (value.kind === "rebateClaim") {
+    if (
+      value.kind === "rebateClaim" &&
+      (value.pieces !== undefined || value.unitRate !== undefined)
+    ) {
+      // Pieces and rate go together; with neither, the rebate is an amount-only old claim.
       if (value.pieces === undefined) {
         ctx.addIssue({ code: "custom", path: ["pieces"], message: "validation.quantityPositive" });
       }
