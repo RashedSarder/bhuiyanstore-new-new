@@ -287,6 +287,8 @@ export function createMockService(
     listCompanyCheckHistory: demoReadOnly,
     getOrderCheckShares: demoReadOnly,
     setOrderCheckShares: demoReadOnly,
+    getOrderFunding: demoReadOnly,
+    setOrderFunding: demoReadOnly,
     getMasterMonth: demoReadOnly,
     masterMonthCommand: demoReadOnly,
     getReport: demoReadOnly,

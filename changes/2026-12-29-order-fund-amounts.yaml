@@ -1,0 +1,38 @@
+id: 2026-12-29-order-fund-amounts
+reason: >-
+  Owner 2026-12-29 (D171): (1) on the order page choose which balance parts pay the order and type
+  how much each pays; several parts on one order. (2) History → অর্ডার: change the split of an
+  order already posted, e.g. 20,000 of a 1,00,000 নগদ order from incentive, the 20,000 going back
+  to the cash deposit.
+owners: [domain, database, contracts, application, web, i18n, docs]
+changes:
+  - "packages/database: stock_entry.fund_damage / fund_incentive, company_fund_shift; migration
+    20261229010000_order_fund_amounts"
+  - "packages/domain: fundOrder takes exact amounts; orderFundShift, splitFundsOverLines,
+    fundHeadroom, orderFundingOf, orderLineBill; engine day input fundShifts and company entry
+    fundShift; companyStatement shows its signed parts"
+  - "packages/contracts: order post request funds {damage, incentive} replaces fundFrom;
+    orderFunding(+Request); history date summary cashEntryIds"
+  - "packages/application: getOrderFunding / setOrderFunding; amounts checked against bill and
+    balance parts at posting and at TSM approval; line reverse and পেমেন্ট বদলান settle the fund
+    changes; নগদ saved as নগদ keeps the split; ledger and engine-cache fingerprint read
+    company_fund_shift"
+  - "packages/domain + application: money received into a part cannot be deleted, reversed or lowered
+    once orders used it (fundMoneyUsed, assertFundMoneyUnused)"
+  - "apps/web: amount fields beside জমা থেকে on the order page; খাত ভাগ করুন dialog on History →
+    অর্ডার; stock-entries/:id/funding route"
+  - "packages/i18n: fund texts"
+  - "docs: D171, implementation status"
+affectedActionIds: []
+financialImpact: >-
+  Only the split of an order's bill between ড্যামেজ ব্যালান্স, ইনসেনটিভ ব্যালান্স and মোট জমা changes.
+  কোম্পানিতে জমা (total), companyPayable, cash book, stock and profit are unchanged. Orders posted
+  before this keep their stored rule and figures until someone changes their split.
+backfill: none
+tests:
+  - "packages/domain month/order-funding.test.ts"
+  - "packages/application order-funding.integration.ts"
+rollout: pnpm db:migrate (applies 20261229010000_order_fund_amounts), then deploy the app
+recovery: >-
+  Revert the commit. Orders with fund amounts then fall back to fund_from (as much as each part
+  holds) and fund changes are ignored; drop company_fund_shift and the two columns last.

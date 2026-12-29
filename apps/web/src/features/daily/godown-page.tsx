@@ -5,7 +5,6 @@ import type {
   StockEntry,
   StockEntryKind,
   StockEntryPostRequest,
-  OrderFund,
   OrderPaymentMethod,
 } from "@bsd/contracts";
 import { EmptyListNote } from "@/components/empty-list-note";
@@ -58,7 +57,7 @@ import {
 import { TableScroller } from "@/components/table-scroller";
 import { OrderForm } from "./order-form";
 import { ReceiptForm } from "./receipt-form";
-import { OrderFunding } from "./order-funding";
+import { OrderFunding, type FundDraft } from "./order-funding";
 import { OrderPaymentMethod as OrderPaymentMethodControl } from "./order-payment-method";
 
 /** D63/D131: damage deposits (lot or floor) are entered on their own pages, not here. */
@@ -504,7 +503,7 @@ const TITLES: Record<GodownKind, { title: TranslationKey; description: Translati
 export function GodownPage({ path, kind }: { path: string; kind: GodownKind }) {
   const { company } = useCurrentWorkspace();
   const [date, setDate] = useWorkingDate();
-  const [fundFrom, setFundFrom] = useState<OrderFund[]>([]);
+  const [funds, setFunds] = useState<FundDraft>({});
   const [paymentMethod, setPaymentMethod] = useState<OrderPaymentMethod>("cash");
   const [companyCheckId, setCompanyCheckId] = useState("");
   const day = useDayView(company.id, date);
@@ -524,16 +523,16 @@ export function GodownPage({ path, kind }: { path: string; kind: GodownKind }) {
                 companyCheckId={companyCheckId}
                 onMethodChange={(next) => {
                   setPaymentMethod(next);
-                  if (next === "check") setFundFrom([]);
+                  if (next === "check") setFunds({});
                 }}
                 onCheckChange={setCompanyCheckId}
               />
             ) : null}
             {funding ? (
               <OrderFunding
-                value={fundFrom}
+                value={funds}
                 balances={{ damage: funding.damageBalance, incentive: funding.incentiveBalance }}
-                onChange={setFundFrom}
+                onChange={setFunds}
               />
             ) : null}
           </div>
@@ -549,8 +548,8 @@ export function GodownPage({ path, kind }: { path: string; kind: GodownKind }) {
                 companyId={company.id}
                 date={date}
                 view={view}
-                fundFrom={fundFrom}
-                setFundFrom={setFundFrom}
+                funds={funds}
+                setFunds={setFunds}
                 paymentMethod={paymentMethod}
                 companyCheckId={companyCheckId}
                 setCompanyCheckId={setCompanyCheckId}

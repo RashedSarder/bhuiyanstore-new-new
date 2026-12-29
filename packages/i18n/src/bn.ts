@@ -1877,7 +1877,30 @@ export const bn = {
   "order.fund.damage": "ড্যামেজ ব্যালান্স",
   "order.fund.incentive": "ইনসেনটিভ ব্যালান্স",
   "order.fund.hint":
-    "বাছাই করা ব্যালান্স থেকে আগে কাটবে (ড্যামেজ আগে, তারপর ইনসেনটিভ), বাকিটা মোট জমা থেকে। সব টাকাই কোম্পানিতে জমা (ব্যালান্স) থেকে কাটে; বেশি হলে ব্যালান্স ঋণাত্মক হবে।",
+    "এক বা একাধিক খাত বেছে প্রতিটির টাকা লিখুন; ওই খাত থেকে ঠিক তত টাকা কাটবে, বাকিটা মোট জমা (নগদ) থেকে। সব টাকাই কোম্পানিতে জমা (ব্যালান্স) থেকে কাটে; বেশি হলে ব্যালান্স ঋণাত্মক হবে।",
+  "order.fund.amount": "টাকা",
+  "order.fund.held": "আছে",
+  "order.fund.edit": "খাত ভাগ করুন",
+  "order.fund.editHint":
+    "এই অর্ডারের কত টাকা কোন খাত থেকে যাবে লিখুন। খাত থেকে নেওয়া টাকা মোট জমায় (নগদ) ফিরে যাবে; খাতের টাকা কমালে তা খাতে ফিরে যাবে। অর্ডারের মাল, বিল ও কোম্পানির মোট ব্যালান্স একই থাকবে।",
+  "order.fund.deposit": "মোট জমা (নগদ) থেকে",
+  "order.fund.now": "এখন",
+  "order.fund.after": "বদলের পরে",
+  "order.fund.date": "বদলের তারিখ",
+  "report.line.company.fundShift": "অর্ডারের খাত বদল",
+  "validation.orderFund.amount": "বাছাই করা প্রতিটি খাতের টাকা সঠিক লিখুন",
+  "validation.orderFund.cashOnly": "ড্যামেজ বা ইনসেনটিভ খাত শুধু নগদ অর্ডারে দেওয়া যায়",
+  "validation.orderFund.overBill": "খাতের যোগফল অর্ডার বিলের চেয়ে বেশি হতে পারে না",
+  "validation.orderFund.damageShort": "ড্যামেজ ব্যালান্সে এত টাকা নেই",
+  "validation.orderFund.incentiveShort": "ইনসেনটিভ ব্যালান্সে এত টাকা নেই",
+  "validation.orderFund.unchanged": "কোনো খাতের টাকা বদলায়নি",
+  "validation.orderFund.dateTooEarly":
+    "তারিখ অর্ডারের বা তার শেষ খাত বদলের তারিখের আগে হতে পারে না",
+  "validation.orderFund.unsupported": "এই অর্ডারে ভাগ করার মতো কোনো বিল নেই",
+  "validation.orderFund.moneyUsed":
+    "এই টাকা অর্ডারে ব্যবহার হয়ে গেছে — তাই এন্ট্রি মোছা বা টাকা কমানো যাবে না",
+  "validation.orderFund.reverseBlocked":
+    "এই অর্ডারের খাত ভাগ করা আছে — আগে «খাত ভাগ করুন» দিয়ে খাতের টাকা কমান, তারপর মুছুন",
   "companyAccount.pdf": "PDF ডাউনলোড",
   "companyAccount.pdfHint":
     "PDF পেতে প্রিন্ট উইন্ডোতে ‘Save as PDF’ বাছুন; পুরো বাছাই করা সময়ের স্টেটমেন্ট এক সাথে প্রিন্ট হয়।",

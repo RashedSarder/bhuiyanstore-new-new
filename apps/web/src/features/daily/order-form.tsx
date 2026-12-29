@@ -1,10 +1,11 @@
 "use client";
 
-import type { DayView, OrderFund, OrderPaymentMethod, StockEntryPostRequest } from "@bsd/contracts";
+import type { DayView, OrderPaymentMethod, StockEntryPostRequest } from "@bsd/contracts";
 import {
   orderBatchCostPrice,
   orderFundingPreview,
   orderJoinsLatestBatch,
+  orderLineBill,
   pieceFromCarton,
   sumQuantities,
   toBaseQuantity,
@@ -42,6 +43,7 @@ import {
   PriceCells,
   type PricePair,
 } from "./daily-kit";
+import { FUND_ISSUE, parseFunds, type FundDraft } from "./order-funding";
 
 /**
  * The company order (D57, D68, D134): per product the paid cartons + pieces, the purchase and sale
@@ -101,8 +103,8 @@ export function OrderForm({
   companyId,
   date,
   view,
-  fundFrom,
-  setFundFrom,
+  funds,
+  setFunds,
   paymentMethod,
   companyCheckId,
   setCompanyCheckId,
@@ -111,9 +113,9 @@ export function OrderForm({
   companyId: string;
   date: string;
   view: DayView;
-  /** The balances that pay the order first; chosen in the page header (D63). */
-  fundFrom: OrderFund[];
-  setFundFrom: (value: OrderFund[]) => void;
+  /** The taka each balance part pays; entered in the page header (D171). */
+  funds: FundDraft;
+  setFunds: (value: FundDraft) => void;
   /** D129: cash → company payable; check → charge the named cheque. */
   paymentMethod: OrderPaymentMethod;
   companyCheckId: string;
@@ -156,8 +158,7 @@ export function OrderForm({
     if (!amount.test(rate) || !unitPrice.test(salePrice)) {
       return { error: t("godown.order.priceMissing") };
     }
-    const bill =
-      paid === "0" ? toDecimal("0") : toDecimal(paid).mul(rate).div(product.piecesPerCarton);
+    const bill = orderLineBill(paid, rate, product.piecesPerCarton);
     const hasFree = toDecimal(free).gt(0);
     // D68: batch cost = bill ÷ (paid + free) when free > 0, else carton rate ÷ ppc.
     const batchCost =
@@ -207,11 +208,15 @@ export function OrderForm({
     if (paymentMethod === "check" && !companyCheckId) {
       return t("validation.companyCheck.required");
     }
+    if (paymentMethod === "cash") {
+      if (!parsedFunds) return t("validation.orderFund.amount");
+      if (split && !split.ok) return t(FUND_ISSUE[split.reason]);
+    }
     return {
       date,
       lines,
       prices: [],
-      fundFrom: paymentMethod === "check" ? [] : fundFrom,
+      funds: paymentMethod === "check" ? {} : (parsedFunds ?? {}),
       paymentMethod,
       ...(paymentMethod === "check" ? { companyCheckId } : {}),
     };
@@ -227,7 +232,7 @@ export function OrderForm({
     try {
       await post.mutateAsync(built);
       setRows({});
-      setFundFrom([]);
+      setFunds({});
       setPaymentMethod("cash");
       setCompanyCheckId("");
       setDone(true);
@@ -242,12 +247,14 @@ export function OrderForm({
   // D48: an order is billed at once; warn (never block) when its bill exceeds the company balance.
   const company = view.company;
   const overBalance = company ? orderBill.gt(toDecimal(company.balance)) : false;
-  const split = company
-    ? orderFundingPreview(orderBill.toString(), fundFrom, {
-        damage: company.damageBalance,
-        incentive: company.incentiveBalance,
-      })
-    : null;
+  const parsedFunds = parseFunds(funds);
+  const split =
+    company && parsedFunds && paymentMethod === "cash"
+      ? orderFundingPreview(orderBill.toString(), parsedFunds, {
+          damage: company.damageBalance,
+          incentive: company.incentiveBalance,
+        })
+      : null;
   const summary: SummaryItem[] = [
     { label: t("table.summary.products"), value: quantity(String(view.products.length)) },
     { label: t("godown.summary.entering"), value: quantity(String(entering.length)) },
@@ -291,7 +298,9 @@ export function OrderForm({
             {t("godown.company.orderTotal")}: <strong>{money(orderBill.toString())}</strong>
             {overBalance ? ` — ${t("godown.company.warning")}` : ""}
           </p>
-          {split && fundFrom.length ? (
+          {split && !split.ok ? (
+            <p className="text-error">{t(FUND_ISSUE[split.reason])}</p>
+          ) : split && Object.keys(funds).length ? (
             <p className="text-text-muted">
               {t("report.line.company.orderFromDamage")}: {money(split.damage)} ·{" "}
               {t("report.line.company.orderFromIncentive")}: {money(split.incentive)} ·{" "}

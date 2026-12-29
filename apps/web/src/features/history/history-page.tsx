@@ -48,6 +48,7 @@ import { OrderPaymentMethod as OrderPaymentMethodFields } from "@/features/daily
 import { NavGate } from "@/features/shell/nav-gate";
 import { DsrSrMonthHistory } from "./dsr-sr-month";
 import { OrderCheckSharesAction } from "./order-check-shares";
+import { OrderFundingAction } from "./order-funding-edit";
 import { useCurrentWorkspace } from "@/features/shell/workspace-context";
 import { useToday } from "@/lib/today";
 
@@ -474,6 +475,14 @@ function DateSummaryCards({
                       companyId={companyId}
                       dateLabel={formatShortDate(item.date)}
                       entryIds={item.checkEntryIds}
+                      onSaved={() => onPaymentSaved?.()}
+                    />
+                  ) : null}
+                  {item.cashEntryIds && item.cashEntryIds.length > 0 ? (
+                    <OrderFundingAction
+                      companyId={companyId}
+                      dateLabel={formatShortDate(item.date)}
+                      entryIds={item.cashEntryIds}
                       onSaved={() => onPaymentSaved?.()}
                     />
                   ) : null}

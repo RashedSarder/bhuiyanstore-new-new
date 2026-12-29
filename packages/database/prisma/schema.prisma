@@ -88,6 +88,7 @@ model Company {
   companyCheckCharges    CompanyCheckCharge[]
   companyCheckPayments   CompanyCheckPayment[]
   companyCheckShifts     CompanyCheckShift[]
+  companyFundShifts      CompanyFundShift[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
@@ -622,6 +623,10 @@ model StockEntry {
   unitPrice       Decimal?            @map("unit_price") @db.Decimal(20, 6)
   /// D63 (kind order only): balance parts that pay the bill first ('damage', 'incentive').
   fundFrom        String[]            @default([]) @map("fund_from")
+  /// D171 (kind order only): the exact taka this line takes from each part. Null on orders posted
+  /// before it, which take from `fundFrom` up to what each part holds.
+  fundDamage      Decimal?            @map("fund_damage") @db.Decimal(20, 6)
+  fundIncentive   Decimal?            @map("fund_incentive") @db.Decimal(20, 6)
   /// D63 (kind order only): orders posted together.
   orderGroup      String?             @map("order_group")
   /// D129: when set, this order's bill charges the cheque (not companyPayable).
@@ -970,6 +975,28 @@ model CompanyCheckShift {
   @@index([companyCheckId])
   @@index([companyId, orderGroup])
   @@map("company_check_shift")
+}
+
+/// D171: a later change of how a posted নগদ order was paid (History → অর্ডার → খাত ভাগ করুন).
+/// Signed: + is taken from the damage / incentive part and goes back to মোট জমা, − is given back.
+/// `orderGroup` is the order's group (or its line id when none). The month engine reads it.
+model CompanyFundShift {
+  id          String    @id @default(cuid())
+  tenantId    String    @map("tenant_id")
+  companyId   String    @map("company_id")
+  orderGroup  String    @map("order_group")
+  damage      Decimal   @db.Decimal(20, 6)
+  incentive   Decimal   @db.Decimal(20, 6)
+  date        DateTime  @db.Date
+  status      String    @default("posted")
+  createdById String    @map("created_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  reversedAt  DateTime? @map("reversed_at")
+  company     Company   @relation(fields: [companyId], references: [id])
+
+  @@index([companyId, date])
+  @@index([companyId, orderGroup])
+  @@map("company_fund_shift")
 }
 
 // ---------------------------------------------------------------- staff, payroll, damage (PLAN §9 Phase G)

@@ -90,8 +90,16 @@ export { damageRateKey } from "./month/damage-lots";
 export {
   depositInvestment,
   depositInvestmentPreview,
+  fundHeadroom,
+  fundMoneyUsed,
   fundOrder,
+  orderFundShift,
+  orderFundingOf,
   orderFundingPreview,
+  moneyKindFund,
+  orderLineBill,
+  splitFundsOverLines,
+  type FundingIssue,
 } from "./month/order-funding";
 export { companyStatement, type CompanyStatementLine } from "./month/company-statement";
 export {
@@ -216,3 +224,4 @@ export {
 } from "./month/staff-statement";
 export type * from "./month/types";
 export { companyFunds, owedBuckets } from "./month/types";
+export type { FundAmounts, FundShiftInput } from "./month/types";

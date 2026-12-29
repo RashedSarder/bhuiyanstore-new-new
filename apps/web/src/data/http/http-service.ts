@@ -45,6 +45,7 @@ import {
   companyCheckPaymentSchema,
   companyCheckPickerListSchema,
   orderCheckSharesSchema,
+  orderFundingSchema,
   shareholderListSchema,
   shareholderSchema,
   monthCloseResultSchema,
@@ -802,6 +803,18 @@ export function createHttpService(onUnauthenticated: () => void): HttpDistributi
       request(
         orderCheckSharesSchema,
         `${company(companyId)}/stock-entries/${id(entryId)}/check-shares`,
+        write("POST", input),
+      ),
+    getOrderFunding: (companyId, entryId, options) =>
+      request(
+        orderFundingSchema,
+        `${company(companyId)}/stock-entries/${id(entryId)}/funding`,
+        options,
+      ),
+    setOrderFunding: (companyId, entryId, input) =>
+      request(
+        orderFundingSchema,
+        `${company(companyId)}/stock-entries/${id(entryId)}/funding`,
         write("POST", input),
       ),
     getReport: (companyId, report, range, options) =>

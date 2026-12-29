@@ -11,6 +11,7 @@ import {
   type CompanyFund,
   type DayInput,
   type DsrLineInput,
+  type FundShiftInput,
   type MoneyEntryInput,
   type MonthClosing,
   type MonthOpening,
@@ -222,62 +223,67 @@ async function rangeInput(
   opening: MonthOpening,
 ) {
   const range = { gte: toDbDate(from), lte: toDbDate(to) };
-  const [products, prices, stock, dsrDays, money, damage, cash, changes] = await Promise.all([
-    db.product.findMany({
-      where: { companyId },
-      include: { packs: true },
-      orderBy: { sku: "asc" },
-    }),
-    db.priceChange.findMany({
-      where: { product: { companyId }, effectiveFrom: { lte: toDbDate(to) } },
-      orderBy: { effectiveFrom: "asc" },
-    }),
-    db.stockEntry.findMany({
-      where: { companyId, status: "posted", date: range },
-      include: { batch: { select: { seq: true } } },
-      orderBy: { createdAt: "asc" },
-    }),
-    db.dsrDay.findMany({
-      where: { companyId, status: "posted", date: range },
-      include: {
-        lines: { include: { splits: true }, orderBy: { product: { sku: "asc" } } },
-      },
-      orderBy: [{ postedAt: "asc" }, { createdAt: "asc" }],
-    }),
-    // D72: an old transfer between two accounts nets to nothing in the single cash bucket.
-    db.moneyEntry.findMany({
-      where: { companyId, status: "posted", date: range, kind: { not: "cashTransfer" } },
-      orderBy: { createdAt: "asc" },
-    }),
-    // Only these damage legs reach the engine: stock (D17), money back from the company (D33)
-    // and the damaged-goods custody legs (D53). A buyer replacement from the DSR's samari is on
-    // the sheet already.
-    db.damageEvent.findMany({
-      where: {
-        companyId,
-        status: "posted",
-        date: range,
-        OR: [
-          { kind: "buyerReplacement", fromStock: true },
-          {
-            kind: {
-              in: [
-                "companyReplacement",
-                "companyRefund",
-                "companyDispatch",
-                "companyReject",
-                "writeOff",
-              ],
+  const [products, prices, stock, dsrDays, money, damage, fundShifts, cash, changes] =
+    await Promise.all([
+      db.product.findMany({
+        where: { companyId },
+        include: { packs: true },
+        orderBy: { sku: "asc" },
+      }),
+      db.priceChange.findMany({
+        where: { product: { companyId }, effectiveFrom: { lte: toDbDate(to) } },
+        orderBy: { effectiveFrom: "asc" },
+      }),
+      db.stockEntry.findMany({
+        where: { companyId, status: "posted", date: range },
+        include: { batch: { select: { seq: true } } },
+        orderBy: { createdAt: "asc" },
+      }),
+      db.dsrDay.findMany({
+        where: { companyId, status: "posted", date: range },
+        include: {
+          lines: { include: { splits: true }, orderBy: { product: { sku: "asc" } } },
+        },
+        orderBy: [{ postedAt: "asc" }, { createdAt: "asc" }],
+      }),
+      // D72: an old transfer between two accounts nets to nothing in the single cash bucket.
+      db.moneyEntry.findMany({
+        where: { companyId, status: "posted", date: range, kind: { not: "cashTransfer" } },
+        orderBy: { createdAt: "asc" },
+      }),
+      // Only these damage legs reach the engine: stock (D17), money back from the company (D33)
+      // and the damaged-goods custody legs (D53). A buyer replacement from the DSR's samari is on
+      // the sheet already.
+      db.damageEvent.findMany({
+        where: {
+          companyId,
+          status: "posted",
+          date: range,
+          OR: [
+            { kind: "buyerReplacement", fromStock: true },
+            {
+              kind: {
+                in: [
+                  "companyReplacement",
+                  "companyRefund",
+                  "companyDispatch",
+                  "companyReject",
+                  "writeOff",
+                ],
+              },
             },
-          },
-        ],
-      },
-      include: { line: { select: { productId: true } } },
-      orderBy: { createdAt: "asc" },
-    }),
-    cashAccountOf(db, tenantId, companyId),
-    rateChanges(db, companyId, to, from),
-  ]);
+          ],
+        },
+        include: { line: { select: { productId: true } } },
+        orderBy: { createdAt: "asc" },
+      }),
+      db.companyFundShift.findMany({
+        where: { companyId, status: "posted", date: range },
+        orderBy: { createdAt: "asc" },
+      }),
+      cashAccountOf(db, tenantId, companyId),
+      rateChanges(db, companyId, to, from),
+    ]);
 
   // D49: prices strictly before `from` open the range (latest wins); a price effective on a day
   // inside the range, `from` included, is that day's input, so a receipt that day can start a new
@@ -286,9 +292,10 @@ async function rangeInput(
   const openingProducts: Record<string, MonthOpening["products"][string]> = {
     ...opening.products,
   };
-  const days = new Map<string, Required<Pick<DayInput, "products" | "dsrLines" | "money">>>(
-    datesBetween(from, to).map((date) => [date, { products: {}, dsrLines: [], money: [] }]),
-  );
+  const days = new Map<
+    string,
+    Required<Pick<DayInput, "products" | "dsrLines" | "money">> & Pick<DayInput, "fundShifts">
+  >(datesBetween(from, to).map((date) => [date, { products: {}, dsrLines: [], money: [] }]));
   const dayDefaults = { defaultCashAccount: cash, defaultDepositAccount: cash };
   const dayOf = (date: string) => {
     const day = days.get(date);
@@ -325,7 +332,16 @@ async function rangeInput(
           cartonRate: plain(entry.cartonRate),
           piecesPerCarton: String(entry.piecesPerCarton),
           ref: entry.id,
-          ...(entry.fundFrom.length > 0 ? { fundFrom: entry.fundFrom as CompanyFund[] } : {}),
+          ...(entry.fundDamage !== null || entry.fundIncentive !== null
+            ? {
+                fundAmounts: {
+                  damage: entry.fundDamage === null ? "0" : plain(entry.fundDamage),
+                  incentive: entry.fundIncentive === null ? "0" : plain(entry.fundIncentive),
+                },
+              }
+            : entry.fundFrom.length > 0
+              ? { fundFrom: entry.fundFrom as CompanyFund[] }
+              : {}),
           ...(entry.orderGroup ? { group: entry.orderGroup } : {}),
           ...(entry.companyCheckId ? { paidByCheck: true } : {}),
         },
@@ -442,6 +458,21 @@ async function rangeInput(
         { quantity, unitCost: event.unitCost ? plain(event.unitCost) : "0" },
       ];
     }
+  }
+
+  // D171: posted orders whose bill was later moved between the company balance parts.
+  for (const shift of fundShifts) {
+    const day = dayOf(fromDbDate(shift.date));
+    const shifts: FundShiftInput[] = [
+      ...(day.fundShifts ?? []),
+      {
+        group: shift.orderGroup,
+        damage: plain(shift.damage),
+        incentive: plain(shift.incentive),
+        ref: shift.id,
+      },
+    ];
+    day.fundShifts = shifts;
   }
 
   // D152: batch rate changes close their day (rest of the old batch → the new one).

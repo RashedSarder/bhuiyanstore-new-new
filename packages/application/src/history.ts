@@ -320,6 +320,8 @@ export async function listHistoryStockDateSummaries(
       const companyCheckId = checkIdsOnDay.length === 1 ? (checkIdsOnDay[0] ?? null) : null;
       // D165: seed line of each cheque-paid order group (for চেক যোগ করুন).
       const checkEntryIds = groups.filter((g) => g.companyCheckId).map((g) => g.entryId);
+      // D171: seed line of each নগদ order group (for খাত ভাগ করুন).
+      const cashEntryIds = groups.filter((g) => !g.companyCheckId).map((g) => g.entryId);
 
       return {
         ...base,
@@ -327,6 +329,7 @@ export async function listHistoryStockDateSummaries(
         ...(checkDue !== undefined ? { checkDue } : {}),
         paymentEntryIds: groups.map((g) => g.entryId),
         checkEntryIds,
+        cashEntryIds,
         companyCheckId,
       };
     });

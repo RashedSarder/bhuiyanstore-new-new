@@ -54,6 +54,39 @@ export type StockEntryKind = (typeof stockEntryKinds)[number];
 export const orderFunds = ["damage", "incentive"] as const;
 export type OrderFund = (typeof orderFunds)[number];
 
+const fundAmountSchema = amountStringSchema("validation.orderFund.amount");
+
+/** D171: the exact taka an order takes from each balance part; the rest is from মোট জমা. */
+export const orderFundAmountsSchema = z.object({
+  damage: fundAmountSchema.optional(),
+  incentive: fundAmountSchema.optional(),
+});
+export type OrderFundAmounts = z.infer<typeof orderFundAmountsSchema>;
+
+/** D171: how a posted নগদ order is paid now (History → অর্ডার → খাত ভাগ করুন). */
+export const orderFundingSchema = z.object({
+  /** Seed line of the order group (pass it back when saving). */
+  entryId: idSchema,
+  orderDate: businessDateSchema,
+  /** The first date a change may carry: the order's date or its last change's. */
+  minDate: businessDateSchema,
+  bill: decimalStringSchema,
+  damage: decimalStringSchema,
+  incentive: decimalStringSchema,
+  deposit: decimalStringSchema,
+  /** What each part can still give today, beyond what this order already takes. */
+  available: z.object({ damage: decimalStringSchema, incentive: decimalStringSchema }),
+});
+export type OrderFunding = z.infer<typeof orderFundingSchema>;
+
+/** D171: the wanted amounts; the rest of the bill is from মোট জমা. */
+export const orderFundingRequestSchema = z.object({
+  date: businessDateSchema,
+  damage: fundAmountSchema,
+  incentive: fundAmountSchema,
+});
+export type OrderFundingRequest = z.input<typeof orderFundingRequestSchema>;
+
 export const stockEntrySchema = z.object({
   id: idSchema,
   date: businessDateSchema,
@@ -165,8 +198,8 @@ export const stockEntryPostRequestSchema = z
     date: businessDateSchema,
     lines: z.array(stockEntryLineRequestSchema).max(500).default([]),
     prices: z.array(dayPriceRequestSchema).max(1500).default([]),
-    /** D63: the balance parts that pay this request's orders first. */
-    fundFrom: z.array(z.enum(orderFunds)).max(2).default([]),
+    /** D171: the taka this request's orders take from each balance part. */
+    funds: orderFundAmountsSchema.default({}),
     /** D129: cash → companyPayable; check → charge the named cheque. Default cash. */
     paymentMethod: z.enum(orderPaymentMethods).default("cash"),
     companyCheckId: idSchema.optional(),
@@ -175,10 +208,12 @@ export const stockEntryPostRequestSchema = z
     message: "validation.daily.empty",
     path: ["lines"],
   })
-  .refine((v) => v.fundFrom.length === 0 || v.lines.some((l) => l.kind === "order"), {
-    message: "validation.daily.orderOnly",
-    path: ["fundFrom"],
-  })
+  .refine(
+    (v) =>
+      !orderFunds.some((fund) => /[1-9]/.test(v.funds[fund] ?? "")) ||
+      (v.paymentMethod === "cash" && v.lines.some((l) => l.kind === "order")),
+    { message: "validation.orderFund.cashOnly", path: ["funds"] },
+  )
   .superRefine((v, ctx) => {
     const hasOrder = v.lines.some((l) => l.kind === "order");
     if (!hasOrder) return;

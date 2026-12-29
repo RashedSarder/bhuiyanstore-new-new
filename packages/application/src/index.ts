@@ -63,6 +63,7 @@ export {
   postCompanyCheckPayment,
   setOrderCheckShares,
 } from "./company-check";
+export { getOrderFunding, setOrderFunding } from "./order-funding";
 export { cashAccounts, expenseCategories, staffRoles } from "./configuration";
 export type { AppContext, Tx } from "./context";
 export {
