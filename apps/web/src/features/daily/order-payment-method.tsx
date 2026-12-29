@@ -62,7 +62,7 @@ export function OrderPaymentMethod({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={`flex min-w-0 flex-col gap-3 ${method === "check" ? "basis-full" : ""}`}>
       <div className="flex flex-wrap items-end gap-3">
         {/* Same label+control stack as OrderFunding so the two controls share one baseline. */}
         <label className="flex w-56 shrink-0 flex-col gap-1 text-sm">
