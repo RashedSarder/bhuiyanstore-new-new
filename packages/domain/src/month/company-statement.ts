@@ -12,7 +12,10 @@ export type CompanyStatementLine = {
    * or the undelivered value released when ordered goods arrive (that part moves no balance).
    */
   debit: string;
-  /** Order only: the bill taken from মোট জমা, the incentive part and the damage part. */
+  /**
+   * Order: the bill taken from মোট জমা, the incentive part and the damage part. D171: a
+   * `fundShift` line shows the signed change of each (− = given back).
+   */
   cash: string;
   incentive: string;
   damage: string;
@@ -116,9 +119,9 @@ function singleLine(entry: CompanyEntryResult): BaseLine {
     kind: entry.kind,
     credit: entry.kind === "receipt" ? entry.amount : ZERO,
     debit: entry.kind === "receipt" ? (entry.released ?? ZERO) : raises ? entry.amount : ZERO,
-    cash: ZERO,
-    incentive: ZERO,
-    damage: ZERO,
+    cash: entry.fromDeposit ?? ZERO,
+    incentive: entry.fromIncentive ?? ZERO,
+    damage: entry.fromDamage ?? ZERO,
     check: ZERO,
     balance: entry.balance,
     undelivered: entry.undelivered,

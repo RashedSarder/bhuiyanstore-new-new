@@ -1,6 +1,6 @@
 import { Decimal, toDecimal, type DecimalInput } from "../decimal";
 import { MONEY_KIND_EFFECTS, cashBookEffect } from "./money-kinds";
-import { depositInvestment, fundOrder } from "./order-funding";
+import { depositInvestment, fundOrder, orderLineBill } from "./order-funding";
 import {
   autoKey,
   consumeFifo,
@@ -32,6 +32,7 @@ import type {
   CashEntryType,
   CompanyEntryResult,
   CompanyFund,
+  FundAmounts,
   DayResult,
   EngineWarning,
   LineAllocationResult,
@@ -142,6 +143,7 @@ type OrderStageEntry = {
   bill: Decimal;
   ref?: string;
   fundFrom: readonly CompanyFund[];
+  fundAmounts?: FundAmounts;
   group?: string;
   /** D129: cheque-funded — skip companyPayable / fund split. */
   paidByCheck?: boolean;
@@ -190,9 +192,10 @@ function orderStage(
       pieces,
       freePieces,
       cartonRate,
-      bill: pieces.mul(cartonRate).div(perCarton),
+      bill: orderLineBill(pieces, cartonRate, perCarton),
       ...(o.ref === undefined ? {} : { ref: o.ref }),
       fundFrom: o.paidByCheck ? [] : (o.fundFrom ?? []),
+      ...(o.fundAmounts === undefined ? {} : { fundAmounts: o.fundAmounts }),
       ...(o.group === undefined ? {} : { group: o.group }),
       ...(o.paidByCheck ? { paidByCheck: true } : {}),
     });
@@ -956,10 +959,15 @@ export function computeMonth(input: MonthInput): MonthOutput {
           continue;
         }
         companyPayable = companyPayable.add(o.bill);
-        const { fromDamage, fromIncentive, fromDeposit } = fundOrder(o.bill, o.fundFrom, {
-          damage: damageFund.add(pendingDamage),
-          incentive: incentiveFund.add(pendingIncentive),
-        });
+        const { fromDamage, fromIncentive, fromDeposit } = fundOrder(
+          o.bill,
+          o.fundFrom,
+          {
+            damage: damageFund.add(pendingDamage),
+            incentive: incentiveFund.add(pendingIncentive),
+          },
+          o.fundAmounts,
+        );
         damageFund = damageFund.sub(fromDamage);
         incentiveFund = incentiveFund.sub(fromIncentive);
         companyEntries.push({
@@ -1362,6 +1370,27 @@ export function computeMonth(input: MonthInput): MonthOutput {
           balances: balanceStrings(b),
         });
       }
+    }
+    // D171: a posted order's bill moved between the balance parts: the total never changes.
+    for (const shift of day.fundShifts ?? []) {
+      const damage = toDecimal(shift.damage);
+      const incentive = toDecimal(shift.incentive);
+      const deposit = damage.add(incentive).neg();
+      damageFund = damageFund.sub(damage);
+      incentiveFund = incentiveFund.sub(incentive);
+      companyEntries.push({
+        date: day.date,
+        kind: "fundShift",
+        amount: str(sum([damage, incentive, deposit].map((part) => Decimal.max(part, ZERO)))),
+        ...(shift.ref === undefined ? {} : { ref: shift.ref }),
+        fromDamage: str(damage),
+        fromIncentive: str(incentive),
+        fromDeposit: str(deposit),
+        group: shift.group,
+        balance: str(companyPayable),
+        ...funds(),
+        undelivered: str(totalDueValue()),
+      });
     }
     for (const [key, value] of marketDue) {
       if (value.isNegative()) {

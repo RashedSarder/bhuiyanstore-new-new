@@ -60,6 +60,8 @@ import type {
   CompanyCheckPickerList,
   OrderCheckShares,
   OrderCheckSharesRequest,
+  OrderFunding,
+  OrderFundingRequest,
   ShareholderCreateRequest,
   ShareholderList,
   ShareholderRecord,
@@ -537,6 +539,18 @@ export interface DistributionService {
     entryId: string,
     input: OrderCheckSharesRequest,
   ): Promise<OrderCheckShares>;
+  /** D171: how a posted নগদ order is paid from the company balance parts (Super Admin). */
+  getOrderFunding(
+    companyId: string,
+    entryId: string,
+    options?: RequestOptions,
+  ): Promise<OrderFunding>;
+  /** D171: খাত ভাগ করুন — change how much each balance part pays. */
+  setOrderFunding(
+    companyId: string,
+    entryId: string,
+    input: OrderFundingRequest,
+  ): Promise<OrderFunding>;
   /** Requires `report.view` (profit also `report.profit_view`, staff balances `finance.view`). */
   getReport(
     companyId: string,

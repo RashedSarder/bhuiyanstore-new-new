@@ -44,6 +44,7 @@ import type {
   ShopUpsertRequest,
   StockEntryPostRequest,
   OrderCheckSharesRequest,
+  OrderFundingRequest,
   OrderPaymentCorrectRequest,
   BatchRateChangeRequest,
   UserCreateRequest,
@@ -988,6 +989,28 @@ export function useSetOrderCheckShares(companyId: string) {
     "stock",
     (input: { entryId: string; body: OrderCheckSharesRequest }) =>
       service.setOrderCheckShares(companyId, input.entryId, input.body),
+  );
+}
+
+/** D171: how one posted নগদ order is paid (loaded when the খাত ভাগ করুন dialog opens). */
+export function useOrderFunding(companyId: string, entryId: string) {
+  const service = useService();
+  const actorId = useActorId();
+  return useQuery({
+    queryKey: queryKeys.orderFunding(actorId, companyId, entryId),
+    queryFn: ({ signal }) => service.getOrderFunding(companyId, entryId, { signal }),
+    staleTime: 0,
+    enabled: entryId !== "",
+  });
+}
+
+export function useSetOrderFunding(companyId: string) {
+  const service = useService();
+  return usePostingMutation(
+    companyId,
+    "stock",
+    (input: { entryId: string; body: OrderFundingRequest }) =>
+      service.setOrderFunding(companyId, input.entryId, input.body),
   );
 }
 

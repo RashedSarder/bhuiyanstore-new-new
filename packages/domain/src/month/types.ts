@@ -117,6 +117,8 @@ export type OrderInput = {
    * to what it holds; the rest comes from মোট জমা.
    */
   fundFrom?: readonly CompanyFund[];
+  /** D171: the exact taka taken from each part (instead of `fundFrom`); the rest from মোট জমা. */
+  fundAmounts?: FundAmounts;
   /** D63: orders posted together share a group, echoed on their ledger lines. */
   group?: string;
   /**
@@ -129,6 +131,19 @@ export type OrderInput = {
 /** D63: the named parts of the company balance an order may be paid from. */
 export const companyFunds = ["damage", "incentive"] as const;
 export type CompanyFund = (typeof companyFunds)[number];
+export type FundAmounts = { readonly [K in CompanyFund]?: DecimalInput | undefined };
+
+/**
+ * D171: a later change of how a posted order was paid (History → অর্ডার → খাত ভাগ করুন). Signed:
+ * + is taken from the part and goes back to মোট জমা, − is given back to the part.
+ */
+export type FundShiftInput = {
+  /** The order's group (or its line's id when it has none). */
+  group: string;
+  damage: DecimalInput;
+  incentive: DecimalInput;
+  ref?: string;
+};
 
 export type ProductDayInput = {
   /** Pieces ordered at the current order price (importer/history); see `orders` (D57). */
@@ -326,6 +341,8 @@ export type DayInput = {
   products?: Readonly<Record<ProductId, ProductDayInput>>;
   dsrLines?: readonly DsrLineInput[];
   money?: readonly MoneyEntryInput[];
+  /** D171: fund changes of posted orders, applied at the end of the day. */
+  fundShifts?: readonly FundShiftInput[];
   /** The account that takes the day's sales cash and entries without one (D52); `""` when none. */
   defaultCashAccount?: string;
   /** Default account of a supplier deposit (the first bank account); falls back to the cash one. */
@@ -722,6 +739,8 @@ export type CompanyEntryKind =
   | "damageReceived"
   /** D166: a cheque repayment: lowers the cheque due, never the balance. */
   | "checkPayment"
+  /** D171: a posted order's bill moved between the balance parts; the balance is unchanged. */
+  | "fundShift"
   | "freeGoods"
   | "replacement"
   | "investment";
@@ -750,13 +769,16 @@ export type CompanyEntryResult = {
   /** Order only (D57): free pieces ordered with it, and the carton rate. */
   freeQuantity?: string;
   cartonRate?: string;
-  /** Order only (D63): the bill paid from the damage part, the incentive part and মোট জমা. */
+  /**
+   * Order (D63): the bill paid from the damage part, the incentive part and মোট জমা. A
+   * `fundShift` (D171) carries the signed changes, which add up to zero.
+   */
   fromDamage?: string;
   fromIncentive?: string;
   fromDeposit?: string;
   /** Order only (D166): the bill paid by company cheque (moves the cheque due, not the balance). */
   fromCheck?: string;
-  /** Order only (D63): the group of orders posted together. */
+  /** Order or fund change: the group of orders posted together (D63). */
   group?: string;
   /**
    * D164: money the company owes us, not yet received (a money incentive, পুরোনো ড্যামেজ or a

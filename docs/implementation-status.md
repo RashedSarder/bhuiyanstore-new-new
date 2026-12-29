@@ -6,6 +6,8 @@ Evidence-based progress. Mark an item done only with evidence.
 
 The canonical plan is now [PLAN.md](PLAN.md). The owner approved backend integration (D30).
 
+**2026-12-29** ([manifest](../changes/2026-12-29-order-fund-amounts.yaml)): D171 — অর্ডার page takes an amount per chosen balance part (ড্যামেজ, ইনসেনটিভ), several on one order; History → অর্ডার «খাত ভাগ করুন» (Super Admin) changes the split of a posted নগদ order by a dated move between the part and মোট জমা (company balance, cash and profit unchanged). Migration `20261229010000_order_fund_amounts` (apply before deploy).
+
 **2026-12-21** ([manifest](../changes/2026-12-21-history-receipt-amount-free.yaml)): D170 — History → মজুদ shows each receipt's batch and order date(s), and its taka now counts free pieces (equals the order bill); মাল গ্রহণ shows the order date under the batch.
 
 **2026-12-15** ([manifest](../changes/2026-12-15-month-close-setup.yaml)): D169 — সেটআপ → মাস বন্ধ: per-company list of months since go-live with close / reopen buttons (existing rules); `GET /api/v1/companies/:id/months`. Sign-in accepts the Vercel deployment, branch and production origins plus `BETTER_AUTH_TRUSTED_ORIGINS` ([manifest](../changes/2026-12-14-auth-trusted-origins.yaml)).

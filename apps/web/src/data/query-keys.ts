@@ -313,6 +313,8 @@ export const queryKeys = {
     [...companyResource(actorId, companyId, resourceIds.companyCheck), "history"] as const,
   orderCheckShares: (actorId: string, companyId: string, entryId: string) =>
     [...companyResource(actorId, companyId, resourceIds.companyCheck), "shares", entryId] as const,
+  orderFunding: (actorId: string, companyId: string, entryId: string) =>
+    [...companyResource(actorId, companyId, resourceIds.stockEntry), "funding", entryId] as const,
   masterWorkspace: (actorId: string) =>
     [...queryKeys.actor(actorId), "master", resourceIds.companyWorkspace] as const,
   payrollRun: (actorId: string, companyId: string, month: string) =>

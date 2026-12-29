@@ -155,6 +155,9 @@ async function rangeFingerprint(
          FROM damage_event t
         WHERE t.company_id = ${companyId} AND t.date BETWEEN ${from}::date AND ${to}::date),
       (SELECT count(*) || ':' || coalesce(sum(hashtextextended(t.id || ':' || t.xmin::text, 0)), 0)
+         FROM company_fund_shift t
+        WHERE t.company_id = ${companyId} AND t.date BETWEEN ${from}::date AND ${to}::date),
+      (SELECT count(*) || ':' || coalesce(sum(hashtextextended(t.id || ':' || t.xmin::text, 0)), 0)
          FROM damage_case_line t JOIN damage_event e ON e.line_id = t.id
         WHERE e.company_id = ${companyId} AND e.date BETWEEN ${from}::date AND ${to}::date),
       (SELECT count(*) || ':' || coalesce(sum(hashtextextended(t.id || ':' || t.xmin::text, 0)), 0)

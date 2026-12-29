@@ -17,6 +17,7 @@ import {
   moneyKindPermission,
   moneyKindPerson,
   srLoanTypeKinds,
+  orderFunds,
   orderPaymentCorrectRequestSchema,
   stockEntryPostRequestSchema,
   stockEntrySchema,
@@ -51,6 +52,8 @@ import {
   dashboardTotals,
   srCost as srCostOf,
   orderBatchCostPrice,
+  orderLineBill,
+  splitFundsOverLines,
   pieceFromCarton,
   toDecimal,
   roundSettlement,
@@ -100,6 +103,11 @@ import {
   reverseCheckChargeForEntry,
   reverseOrderShifts,
 } from "./company-check";
+import {
+  assertFundsAvailable,
+  reverseFundShifts,
+  settleFundShiftsOnReverse,
+} from "./order-funding";
 
 /**
  * Daily entry (PLAN §9 Phase E): posted raw facts only. Every figure shown back comes from the
@@ -369,8 +377,21 @@ export async function postStockEntries(
       const companyCheckId =
         hasOrder && paymentMethod === "check" ? (request.companyCheckId ?? null) : null;
       if (companyCheckId) await assertCheckUsable(tx, companyId, companyCheckId);
-      // Cheque orders do not consume damage/incentive funds (those settle companyPayable).
-      const fundFrom = companyCheckId ? [] : request.fundFrom;
+      // D171: the exact taka taken from each balance part, spread over the order lines. Cheque
+      // orders take none (the request schema refuses it).
+      const orderLines = request.lines.filter((l) => l.kind === "order");
+      const bills = orderLines.map((l) =>
+        orderLineBill(l.pieces, l.cartonRate ?? "0", String(packOf(l.productId))),
+      );
+      const funded = await assertFundsAvailable(tx, access, request.date, request.funds, bills);
+      const lineFunds = splitFundsOverLines(bills, funded);
+      const fundsOf = (line: (typeof orderLines)[number]) => {
+        const part = lineFunds[orderLines.indexOf(line)];
+        const fundFrom = orderFunds.filter((fund) => part && !isZero(part[fund]));
+        return fundFrom.length === 0 || !part
+          ? { fundFrom }
+          : { fundFrom, fundDamage: part.damage, fundIncentive: part.incentive };
+      };
 
       // TSM orders stay pending until Manager/Super Admin approve (no batch / ledger yet).
       if (access.loginRoleKind === "tsm") {
@@ -399,7 +420,7 @@ export async function postStockEntries(
               freePieces: line.freePieces ?? "0",
               cartonRate: line.cartonRate ?? "0",
               piecesPerCarton,
-              fundFrom,
+              ...fundsOf(line),
               orderGroup,
               companyCheckId,
               costPrice,
@@ -414,7 +435,7 @@ export async function postStockEntries(
           action: "stock.pending",
           resourceType: "stock_day",
           resourceId: request.date,
-          after: { lines: request.lines, status: "pending", companyCheckId },
+          after: { lines: request.lines, status: "pending", companyCheckId, funds: funded },
         });
         return stockEntriesOn(tx, access, request.date);
       }
@@ -526,7 +547,7 @@ export async function postStockEntries(
             freePieces: line.freePieces ?? "0",
             cartonRate: line.cartonRate ?? "0",
             piecesPerCarton,
-            fundFrom,
+            ...fundsOf(line),
             orderGroup,
             companyCheckId,
             batchId: batch.id,
@@ -577,7 +598,7 @@ export async function postStockEntries(
         resourceType: "stock_day",
         resourceId: request.date,
         ...(Object.keys(before).length ? { before: { prices: before } } : {}),
-        after: { lines: request.lines, prices: request.prices },
+        after: { lines: request.lines, prices: request.prices, funds: funded },
       });
       return stockEntriesOn(tx, access, request.date);
     },
@@ -612,6 +633,13 @@ export async function approvePendingOrders(
         orderBy: { createdAt: "asc" },
       });
       if (rows.length === 0) return stockEntriesOn(tx, access, date);
+      // D171: the balance parts may have been used since the order was submitted.
+      await assertFundsAvailable(tx, access, date, {
+        damage: sumAmounts(rows.map((r) => (r.fundDamage === null ? "0" : plain(r.fundDamage)))),
+        incentive: sumAmounts(
+          rows.map((r) => (r.fundIncentive === null ? "0" : plain(r.fundIncentive))),
+        ),
+      });
 
       const productIds = [...new Set(rows.map((r) => r.productId))];
       const known = await tx.product.findMany({
@@ -750,6 +778,7 @@ export async function reverseStockEntry(
       if (row.kind === "order") {
         await ensureOrderReversible(tx, companyId, row);
         await reverseCheckChargeForEntry(tx, entryId);
+        await settleFundShiftsOnReverse(tx, access, row);
       }
       if (row.kind === "receipt" || row.kind === "incentive") {
         await ensureStockCovers(tx, access, fromDbDate(row.date), [row.productId]);
@@ -813,12 +842,22 @@ export async function correctOrderPayment(
 
       const nextCheckId =
         request.paymentMethod === "check" ? (request.companyCheckId ?? null) : null;
+      // D171: a নগদ order saved as নগদ keeps how its bill is split over the balance parts.
+      if (nextCheckId === null && seed.companyCheckId === null) {
+        const same = await tx.stockEntry.findMany({
+          where: { id: { in: rows.map((r) => r.id) } },
+          include: stockInclude,
+          orderBy: { createdAt: "asc" },
+        });
+        return same.map((row) => toStockEntry(row, seesCost(access)));
+      }
       if (nextCheckId) await assertCheckUsable(tx, companyId, nextCheckId);
 
       // D165: undo any split over several cheques, then the charges; the touched cheques are
       // checked once the new payment is in place.
       const touched = new Set<string>();
       await reverseOrderShifts(tx, companyId, seed.orderGroup ?? seed.id, touched);
+      await reverseFundShifts(tx, companyId, seed.orderGroup ?? seed.id);
       for (const row of rows) {
         await reverseCheckChargeForEntry(tx, row.id, touched);
       }
@@ -828,6 +867,8 @@ export async function correctOrderPayment(
         data: {
           companyCheckId: nextCheckId,
           fundFrom: [],
+          fundDamage: null,
+          fundIncentive: null,
         },
       });
 

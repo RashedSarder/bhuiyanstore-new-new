@@ -103,6 +103,8 @@ export const historyStockDateSummarySchema = z.object({
   paymentEntryIds: z.array(idSchema).optional(),
   /** D165: one seed line per cheque-paid order group (চেক যোগ করুন). */
   checkEntryIds: z.array(idSchema).optional(),
+  /** D171: one seed line per নগদ order group (খাত ভাগ করুন). */
+  cashEntryIds: z.array(idSchema).optional(),
   /** Orders only: cheque id when every order that day uses the same cheque. */
   companyCheckId: idSchema.nullable().optional(),
 });

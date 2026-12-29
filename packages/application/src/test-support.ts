@@ -33,6 +33,7 @@ const TABLES = [
   "damage_case_line",
   "damage_case",
   "company_check_payment",
+  "company_fund_shift",
   "money_entry",
   "payroll_line",
   "payroll_run",
