@@ -514,7 +514,7 @@ export function GodownPage({ path, kind }: { path: string; kind: GodownKind }) {
         title={t(TITLES[kind].title)}
         description={t(TITLES[kind].description)}
         actions={
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-start gap-3">
             <DateBar date={date} onChange={setDate} />
             {kind === "order" ? (
               <OrderPaymentMethodControl
