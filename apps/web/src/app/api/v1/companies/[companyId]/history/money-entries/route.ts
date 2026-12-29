@@ -19,6 +19,7 @@ export async function GET(request: Request, { params }: Params) {
       page: query.get("page") ?? undefined,
       pageSize: query.get("pageSize") ?? undefined,
       date: query.get("date") ?? undefined,
+      month: query.get("month") ?? undefined,
       status: query.get("status") ?? undefined,
     }),
   );

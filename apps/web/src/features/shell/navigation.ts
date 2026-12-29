@@ -71,6 +71,7 @@ export const navigation: readonly NavSection[] = [
       item("history/staff-cash", "nav.history.staffCash", "finance.view"),
       item("history/sr-cash", "nav.history.srCash", "sr_loan.view"),
       item("history/expenses", "nav.history.expenses", "finance.view"),
+      item("history/rebate", "nav.history.rebate", "finance.view"),
       item("history/company-checks", "nav.history.companyChecks", "finance.view"),
       item("history/dsr-sheets", "nav.history.dsrSheets", "sale.view"),
       item("history/targets", "nav.history.targets", "company.manage"),
@@ -140,6 +141,8 @@ export const navigation: readonly NavSection[] = [
       // D169: close / reopen months (owner 2026-12-15).
       item("masters/month-close", "nav.masters.monthClose", "period.close"),
       item("opening", "opening.title", "opening.prepare"),
+      // Software-start money: an old rebate claim entered by date and amount only.
+      item("opening/old-rebate", "oldRebate.title", "opening.prepare"),
     ],
   },
 ];
@@ -243,6 +246,7 @@ const hubDefinitions: readonly Omit<Hub, "shortcut">[] = [
       { path: "history/staff-cash" },
       { path: "history/sr-cash" },
       { path: "history/expenses" },
+      { path: "history/rebate" },
       { path: "history/company-checks" },
       { path: "history/dsr-sheets" },
       { path: "history/targets" },
@@ -265,6 +269,7 @@ const hubDefinitions: readonly Omit<Hub, "shortcut">[] = [
       { path: "masters/lists" },
       { path: "masters/month-close" },
       { path: "opening", labelKey: "opening.title" },
+      { path: "opening/old-rebate", labelKey: "oldRebate.title" },
     ],
   },
 ];

@@ -1,0 +1,21 @@
+id: 2026-12-29-old-rebate-setup
+reason: >-
+  Rebate claims from before the software started are known only by their taka amount. A setup page
+  (প্রারম্ভিক তথ্য → পুরোনো রিবেট) posts them as amount-only rebateClaim money entries, one date and
+  one amount each, through the existing money-entry path.
+owners: [application, web, i18n]
+changes:
+  - "apps/web: features/opening/old-rebate-page.tsx and app/c/[companyId]/opening/old-rebate route; date + amount post, list of amount-only rebates (pieces NULL), delete"
+  - "apps/web navigation.ts: opening/old-rebate item (opening.prepare) and a tab in the setup hub"
+  - "packages/i18n: oldRebate.* keys"
+affectedActionIds: []
+financialImpact: >-
+  Each entered row adds its taka to the company incentive part (ইনসেনটিভ ব্যালান্স), the same effect
+  as a rebate entered on কোম্পানিতে জমা. No domain rule or stored data changes.
+backfill: none
+tests:
+  - "no new test added; type-check, prettier and the existing navigation test to be run"
+rollout: "deploy the app (no migration)"
+recovery: >-
+  Revert the commit. Posted amount-only rebates stay as money entries and can be deleted from the
+  page before revert.

@@ -10,7 +10,7 @@ import type {
   OrderPaymentMethod,
 } from "@bsd/contracts";
 import { historyStatusFilters, historyStockDateCardGroups } from "@bsd/contracts";
-import { monthOf, toDecimal } from "@bsd/domain";
+import { monthOf, sumAmounts, toDecimal } from "@bsd/domain";
 import { formatShortDate, t, toBengaliDigits, type TranslationKey } from "@bsd/i18n";
 import { useState, type MouseEvent } from "react";
 import { Button } from "@/components/button";
@@ -94,6 +94,12 @@ export const HISTORY_TABS: Record<string, HistoryTab> = {
     group: "expenses",
     path: "history/expenses",
     title: "nav.history.expenses",
+  },
+  rebate: {
+    kind: "money",
+    group: "rebate",
+    path: "history/rebate",
+    title: "nav.history.rebate",
   },
   "dsr-sheets": { kind: "dsr", path: "history/dsr-sheets", title: "nav.history.dsrSheets" },
 };
@@ -811,18 +817,59 @@ function MoneyHistory({ companyId, group }: { companyId: string; group: HistoryM
   const { permissions } = useCurrentWorkspace();
   const { page, setPage, pageSize, date, dateValue, changeDate, status, changeStatus } =
     useHistoryFilters();
-  const list = useHistoryMoneyEntries(companyId, group, page, pageSize, date, status);
+  const currentMonth = monthOf(useToday());
+  const [month, setMonth] = useState(currentMonth);
+  // রিবেট ক্লেইম: one calendar month at a time, all its rows on one page (a few rows a month).
+  const isRebate = group === "rebate";
+  const list = useHistoryMoneyEntries(
+    companyId,
+    group,
+    isRebate ? 1 : page,
+    isRebate ? 100 : pageSize,
+    isRebate ? undefined : date,
+    status,
+    isRebate ? month : undefined,
+  );
   const reverse = useReverseMoneyEntry(companyId);
   const canDelete = permissions.includes("payment.reverse");
 
   return (
     <div className="flex flex-col gap-3">
-      <HistoryFilters
-        date={dateValue}
-        onDate={changeDate}
-        status={status}
-        onStatus={changeStatus}
-      />
+      {isRebate ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <MonthPicker
+            id={`history-${group}-month`}
+            value={month}
+            max={currentMonth}
+            label={t("month.picker")}
+            onChange={setMonth}
+          />
+          <StatusTabs status={status} onStatus={changeStatus} />
+        </div>
+      ) : (
+        <HistoryFilters
+          date={dateValue}
+          onDate={changeDate}
+          status={status}
+          onStatus={changeStatus}
+        />
+      )}
+      {isRebate && list.data ? (
+        <TableSummary
+          label={t("table.summary")}
+          items={[
+            {
+              label: t("table.summary.rows"),
+              value: toBengaliDigits(String(list.data.items.length)),
+            },
+            {
+              label: t("common.amount"),
+              value: money(sumAmounts(["0", ...list.data.items.map((e) => e.amount)])),
+              emphasis: true,
+            },
+          ]}
+        />
+      ) : null}
       {list.isPending ? (
         <TableSkeleton rows={8} />
       ) : list.isError ? (
@@ -886,7 +933,7 @@ function MoneyHistory({ companyId, group }: { companyId: string; group: HistoryM
           </table>
         </TableScroller>
       )}
-      {list.data ? (
+      {list.data && !isRebate ? (
         <Pager page={page} pageSize={pageSize} total={list.data.total} onPage={setPage} />
       ) : null}
     </div>

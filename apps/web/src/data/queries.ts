@@ -652,17 +652,27 @@ export function useHistoryMoneyEntries(
   pageSize: number,
   date: string | undefined,
   status: import("@bsd/contracts").HistoryStatusFilter,
+  month?: string,
 ) {
   "use no memo";
   const service = useService();
   const actorId = useActorId();
   return useQuery({
-    queryKey: queryKeys.historyMoney(actorId, companyId, group, page, pageSize, date, status),
+    queryKey: queryKeys.historyMoney(
+      actorId,
+      companyId,
+      group,
+      page,
+      pageSize,
+      date,
+      status,
+      month,
+    ),
     queryFn: ({ signal }) =>
       service.listHistoryMoneyEntries(
         companyId,
         group,
-        { page, pageSize, ...(date ? { date } : {}), status },
+        { page, pageSize, ...(date ? { date } : {}), ...(month ? { month } : {}), status },
         { signal },
       ),
   });
@@ -1299,7 +1309,7 @@ export function useStaffDeleteImpact(companyId: string, staffId: string | null) 
   const actorId = useActorId();
   return useQuery({
     queryKey: [...queryKeys.staffRecords(actorId, companyId), "delete-impact", staffId],
-    queryFn: ({ signal }) => {
+    queryFn: () => {
       if (!staffId) throw new Error("staffId required");
       return service.getStaffDeleteImpact(companyId, staffId);
     },

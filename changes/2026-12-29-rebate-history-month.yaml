@@ -1,0 +1,20 @@
+id: 2026-12-29-rebate-history-month
+reason: >-
+  Rebate claims (including the amount-only পুরোনো রিবেট) need a month-wise History view, so the
+  owner can see what was claimed in each month.
+owners: [contracts, application, web, i18n]
+changes:
+  - "packages/contracts: historyMoneyKindGroups.rebate = [rebateClaim]; historyPageQuerySchema gains optional month (YYYY-MM)"
+  - "packages/application: listHistoryMoneyEntries filters by month when no date is given; rebate group needs finance.view"
+  - "apps/web: GET money-entries route passes month; http-service, queries and query-keys carry it"
+  - "apps/web: History tab রিবেট ক্লেইম (history/rebate) with a month picker, status tabs and the month's total"
+  - "packages/i18n: nav.history.rebate"
+affectedActionIds: []
+financialImpact: >-
+  Read-only. No money entry, balance or month total is changed.
+backfill: none
+tests:
+  - "no new test added; type-check, lint and the navigation test to be run"
+rollout: "deploy the app (no migration)"
+recovery: >-
+  Revert the commit. The month filter is additive; the other History tabs do not use it.

@@ -94,6 +94,8 @@ type RebateRow = {
   cartons: string;
   pieces: string;
   rate: string;
+  /** Typed only for an amount-only (পুরোনো) rebate: no cartons, pieces or rate. */
+  amount: string;
 };
 let nextRowKey = 0;
 const emptyRow = (): DamageRow => ({
@@ -109,17 +111,38 @@ const emptyRebateRow = (date: string): RebateRow => ({
   cartons: "",
   pieces: "",
   rate: "",
+  amount: "",
 });
 const ratePattern = /^\d+(\.\d{1,6})?$/;
 
-type RebateLine = { productId: string; date: string; pieces: string; rate: string; amount: string };
+/** pieces and rate are null for an amount-only (পুরোনো) rebate. */
+type RebateLine = {
+  productId: string;
+  date: string;
+  pieces: string | null;
+  rate: string | null;
+  amount: string;
+};
 
 /** One rebate row's pieces and taka (pieces × rate, 2 decimals), or an error; null when untouched. */
 function rebateLine(
   row: RebateRow,
   piecesPerCarton: string,
 ): RebateLine | { error: string } | null {
-  if (!row.productId && !row.cartons && !row.pieces && !row.rate) return null;
+  if (!row.productId && !row.cartons && !row.pieces && !row.rate && !row.amount) return null;
+  if (!row.cartons && !row.pieces && !row.rate) {
+    // Amount-only: a plain taka figure for an old claim with no pieces or rate.
+    const taka = clean(row.amount);
+    const validAmount = row.productId !== "" && amountPattern.test(taka) && /[1-9]/.test(taka);
+    if (!validAmount) return { error: t("validation.rebate.incomplete") };
+    return {
+      productId: row.productId,
+      date: row.date,
+      pieces: null,
+      rate: null,
+      amount: toDecimal(taka).toDecimalPlaces(2).toFixed(2),
+    };
+  }
   const cartons = clean(row.cartons) || "0";
   const pieces = clean(row.pieces) || "0";
   const rate = clean(row.rate);
@@ -261,8 +284,10 @@ function DepositForm({
             kind: "rebateClaim",
             amount: line.amount,
             productId: line.productId,
-            pieces: line.pieces,
-            unitRate: line.rate,
+            // Amount-only (পুরোনো) rebates send no pieces or rate.
+            ...(line.pieces !== null && line.rate !== null
+              ? { pieces: line.pieces, unitRate: line.rate }
+              : {}),
             staffId: null,
             expenseCategoryId: null,
             allocation: null,
@@ -458,7 +483,21 @@ function DepositForm({
                       />
                     </td>
                     <td className={tdNum}>
-                      {line && !("error" in line) ? money(line.amount) : "—"}
+                      {row.cartons || row.pieces || row.rate ? (
+                        line && !("error" in line) ? (
+                          money(line.amount)
+                        ) : (
+                          "—"
+                        )
+                      ) : (
+                        <CellInput
+                          label={t("common.amount")}
+                          value={row.amount}
+                          onChange={(amount) => setRebateRow(row.key, { amount })}
+                          width="w-24"
+                          mode="decimal"
+                        />
+                      )}
                     </td>
                     <td className={tdClass}>
                       {rebateRows.length > 1 ? (
@@ -480,6 +519,7 @@ function DepositForm({
             <Button onClick={() => setRebateRows((current) => [...current, emptyRebateRow(date)])}>
               + {t("deposit.damage.addRow")}
             </Button>
+            <p className="text-sm">{t("deposit.rebate.amountOnlyHint")}</p>
             <p className="text-sm">
               {t("deposit.rebate.total")}: <strong>{money(rebateTotal)}</strong>
             </p>
