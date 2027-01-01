@@ -64,7 +64,7 @@ import {
 import { TableScroller } from "@/components/table-scroller";
 import {
   DsrSheetEntry,
-  batchStockRemaining,
+  batchOverdrawn,
   lineKeyOf,
   markLinesActive,
   type LineDraft,
@@ -278,7 +278,7 @@ function peerDraftTakesOf(
     );
 }
 
-/** Refuse a save/post when any named batch would end below zero after the draft. */
+/** Refuse a save/post when the draft takes a named batch below zero (a return never does, D172). */
 function stockOverflowMessage(
   draft: SheetDraft,
   view: DayView,
@@ -290,15 +290,7 @@ function stockOverflowMessage(
     const key = `${d.productId}|${d.batchKey}`;
     if (!d.batchKey || seen.has(key)) continue;
     seen.add(key);
-    const rem = batchStockRemaining(
-      view,
-      draft.lines,
-      baselineLines,
-      d.productId,
-      d.batchKey,
-      peerDraftTakes,
-    );
-    if (toDecimal(rem).lt(0)) {
+    if (batchOverdrawn(view, draft.lines, baselineLines, d.productId, d.batchKey, peerDraftTakes)) {
       const product = view.products.find((p) => p.productId === d.productId);
       return `${product?.productName ?? d.productId}: ${t("validation.exceedsAvailable")}`;
     }
