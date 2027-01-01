@@ -151,6 +151,66 @@ function productBatchesForDamageOrCommission(product: Product): BatchOption[] {
   return [...out.values()].sort((a, b) => a.seq - b.seq);
 }
 
+/**
+ * D172: ফেরত puts stock back, so an empty batch can take it. Offers the day's batches (incl. 0)
+ * and the batches on the DSR's own sheet lines: the engine drops an emptied older batch from the
+ * day view. Stored lots only when neither exists. Oldest first.
+ */
+export function productBatchesForReturn(
+  product: Product,
+  view: DayView,
+  dsrStaffId: string | undefined,
+  draftLines: readonly LineDraft[],
+  baselineLines: readonly LineDraft[],
+  peerDraftTakes: readonly PeerDraftTake[],
+): BatchOption[] {
+  const out = new Map<string, BatchOption>();
+  const remaining = (key: string) =>
+    batchStockRemaining(view, draftLines, baselineLines, product.productId, key, peerDraftTakes);
+  for (const b of product.batches) out.set(b.key, { ...b, quantity: remaining(b.key) });
+  for (const l of draftLines) {
+    if (l.productId !== product.productId || l.dsrStaffId !== dsrStaffId) continue;
+    if (!l.batchKey || out.has(l.batchKey)) continue;
+    out.set(l.batchKey, {
+      key: l.batchKey,
+      seq: batchSeqOf(view, product.productId, l.batchKey),
+      quantity: remaining(l.batchKey),
+      costPrice: l.costPrice || product.costPrice,
+      salePrice: l.salePrice || product.salePrice || "0",
+    });
+  }
+  if (out.size === 0) return productBatchesForDamageOrCommission(product);
+  return [...out.values()].sort((a, b) => a.seq - b.seq);
+}
+
+/**
+ * The batch a return goes to unless another is chosen: the last one issued to this DSR on the
+ * sheet (as D68 does for field returns). Goods issued on an earlier day go into the running batch:
+ * the oldest in stock (the one সামারি takes from), else the newest.
+ */
+export function defaultReturnBatch(
+  batches: readonly BatchOption[],
+  productId: string,
+  dsrStaffId: string | undefined,
+  draftLines: readonly LineDraft[],
+): BatchOption | undefined {
+  const issued = new Set(
+    draftLines
+      .filter(
+        (l) =>
+          l.productId === productId &&
+          l.dsrStaffId === dsrStaffId &&
+          /[1-9]/.test(clean(l.issuedCartons) + clean(l.issuedPieces)),
+      )
+      .map((l) => l.batchKey),
+  );
+  return (
+    batches.findLast((b) => issued.has(b.key)) ??
+    batches.find((b) => toDecimal(b.quantity).gt(0)) ??
+    batches[batches.length - 1]
+  );
+}
+
 /** Net pieces a draft line takes from its batch (issued − returned). */
 export function lineNetPieces(line: LineDraft, piecesPerCarton: string): string {
   const issued = toBaseQuantity(
@@ -215,6 +275,35 @@ export function batchStockRemaining(
     .sub(netOf(draftLines))
     .sub(peerDraftReservedNet(peerDraftTakes, productId, batchKey))
     .toString();
+}
+
+/**
+ * The batch ends below zero because this draft takes more from it than the posted sheet did. A
+ * return (or any lower take) is never refused, even on a batch already short (D172).
+ */
+export function batchOverdrawn(
+  view: DayView,
+  draftLines: readonly LineDraft[],
+  baselineLines: readonly LineDraft[],
+  productId: string,
+  batchKey: string,
+  peerDraftTakes: readonly PeerDraftTake[] = [],
+): boolean {
+  const rem = batchStockRemaining(
+    view,
+    draftLines,
+    baselineLines,
+    productId,
+    batchKey,
+    peerDraftTakes,
+  );
+  if (!toDecimal(rem).lt(0)) return false;
+  const ppc = view.products.find((p) => p.productId === productId)?.piecesPerCarton ?? "1";
+  const netOf = (lines: readonly LineDraft[]) =>
+    lines
+      .filter((l) => l.productId === productId && l.batchKey === batchKey)
+      .reduce((sum, l) => sum.add(toDecimal(lineNetPieces(l, ppc))), toDecimal("0"));
+  return netOf(draftLines).gt(netOf(baselineLines));
 }
 
 function emptyLine(dsr: DsrChoice, productId: string, batchKey: string): LineDraft {
@@ -382,20 +471,26 @@ function EntryFormPanel({
   );
 
   const product = view.products.find((p) => p.productId === row.productId);
-  // Commission and damage may attach to an empty/history batch (D142); সামারি/ফেরত need stock.
+  // Commission, damage (D142) and ফেরত (D172) may use an empty batch; only সামারি needs stock.
   const batches = product
     ? kind === "commission" || kind === "damage"
       ? productBatchesForDamageOrCommission(product)
-      : productBatchesForAdd(
-          product,
-          view,
-          row.batchKey ? [row.batchKey] : [],
-          draftLines,
-          baselineLines,
-          peerDraftTakes,
-        )
+      : kind === "firot"
+        ? productBatchesForReturn(product, view, dsr?.id, draftLines, baselineLines, peerDraftTakes)
+        : productBatchesForAdd(
+            product,
+            view,
+            row.batchKey ? [row.batchKey] : [],
+            draftLines,
+            baselineLines,
+            peerDraftTakes,
+          )
     : [];
-  const batch = batches.find((b) => b.key === row.batchKey) ?? batches[0];
+  const batch =
+    batches.find((b) => b.key === row.batchKey) ??
+    (kind === "firot" && product
+      ? defaultReturnBatch(batches, product.productId, dsr?.id, draftLines)
+      : batches[0]);
 
   function patch(next: Partial<EntryRowDraft>) {
     setRow((cur) => ({ ...cur, ...next }));
@@ -406,12 +501,12 @@ function EntryFormPanel({
     if (!dsr) return setError(t("validation.daily.lineDsrOnly"));
     if (!product) return setError(t("validation.daily.unknownProduct"));
     const key = batch?.key ?? "";
-    if (kind === "samari" || kind === "firot") {
+    if (kind === "samari") {
       if (!key || !toDecimal(batch?.quantity ?? "0").gt(0)) {
         return setError(t("dsr.sheet.batchGoneToast"));
       }
-    } else if (kind === "commission" && !key) {
-      // Commission needs a line identity; damage may use '' when no lot/batch exists (D142).
+    } else if ((kind === "commission" || kind === "firot") && !key) {
+      // Commission and ফেরত need a line identity; damage may use '' when no lot/batch exists (D142).
       return setError(t("dsr.sheet.noStock"));
     }
     const sale = canEditPrices ? clean(row.salePrice) : "";
@@ -738,7 +833,7 @@ function ReadOnlyLinesTable({
   baselineLines: readonly LineDraft[];
   peerDraftTakes: readonly PeerDraftTake[];
   view: DayView;
-  /** Today's day view — gates সামারি/ফেরত/দর when the batch is empty now (damage stays open, D142). */
+  /** Today's day view — gates সামারি/দর when the batch is empty now (ড্যামেজ D142, ফেরত D172 stay open). */
   liveView: DayView | undefined;
   locked: boolean;
   canEdit: boolean;
@@ -796,19 +891,40 @@ function ReadOnlyLinesTable({
     const gone = batchGoneNow(line.productId, line.batchKey);
     const nextLine = { ...line, ...edit };
     if (gone) {
-      // D142: empty batch still accepts ড্যামেজ / ড্যামেজ দর / কমিশন (damage does not take saleable stock).
+      // An empty batch still accepts ড্যামেজ / ড্যামেজ দর / কমিশন (D142) and ফেরত (D172).
       const stockOrPriceChanged =
         (edit.issuedCartons !== undefined && edit.issuedCartons !== line.issuedCartons) ||
         (edit.issuedPieces !== undefined && edit.issuedPieces !== line.issuedPieces) ||
-        (edit.returnedCartons !== undefined && edit.returnedCartons !== line.returnedCartons) ||
-        (edit.returnedPieces !== undefined && edit.returnedPieces !== line.returnedPieces) ||
         (edit.salePrice !== undefined && edit.salePrice !== (line.salePrice ?? "")) ||
         (edit.costPrice !== undefined && edit.costPrice !== (line.costPrice ?? ""));
       if (stockOrPriceChanged) {
         warnBatchGone();
         return;
       }
+    }
+    // Lowering a ফেরত takes stock again, so it is checked like a সামারি.
+    // An edit that takes no more stock (damage, commission, a return) is not checked (D142).
+    const stockDraft = allDraftLines.map((l) => (l.id === id ? nextLine : l));
+    const ppc = productOf(line.productId)?.piecesPerCarton ?? "1";
+    const takesMore = toDecimal(lineNetPieces(nextLine, ppc)).gt(lineNetPieces(line, ppc));
+    if (
+      takesMore &&
+      batchOverdrawn(
+        view,
+        stockDraft,
+        baselineLines,
+        nextLine.productId,
+        nextLine.batchKey,
+        peerDraftTakes,
+      )
+    ) {
+      setToast(t("validation.exceedsAvailable"));
+      return;
+    }
+    if (gone) {
       onUpdate(id, {
+        returnedCartons: edit.returnedCartons ?? line.returnedCartons,
+        returnedPieces: edit.returnedPieces ?? line.returnedPieces,
         damaged: edit.damaged ?? line.damaged,
         damageRate: edit.damageRate ?? line.damageRate,
         commission: edit.commission ?? line.commission,
@@ -817,16 +933,6 @@ function ReadOnlyLinesTable({
       setEdit({});
       return;
     }
-    const stockDraft = allDraftLines.map((l) => (l.id === id ? nextLine : l));
-    const rem = batchStockRemaining(
-      view,
-      stockDraft,
-      baselineLines,
-      nextLine.productId,
-      nextLine.batchKey,
-      peerDraftTakes,
-    );
-    if (toDecimal(rem).lt(0)) return;
     onUpdate(id, edit);
     setEditingId(null);
     setEdit({});
@@ -957,7 +1063,7 @@ function ReadOnlyLinesTable({
                     )}
                   </td>
                   <td className={tdNum}>
-                    {editing && !qtyLocked ? (
+                    {editing ? (
                       <span className="inline-flex gap-1">
                         <CellInput
                           label={t("dsr.sheet.returned")}
@@ -1250,16 +1356,19 @@ export function DsrSheetEntry({
       }
     }
     const next = upsertEntry(draft, kind, input);
-    if (kind === "samari" || kind === "firot") {
-      const rem = batchStockRemaining(
+    // ফেরত only adds stock, so it has no stock check (D172).
+    if (
+      kind === "samari" &&
+      batchOverdrawn(
         view,
         next.lines,
         baselineLines,
         input.productId,
         input.batchKey,
         peerDraftTakes,
-      );
-      if (toDecimal(rem).lt(0)) return t("validation.exceedsAvailable");
+      )
+    ) {
+      return t("validation.exceedsAvailable");
     }
     onChange(next);
     return undefined;

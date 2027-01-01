@@ -64,6 +64,33 @@ export function competingPeerDraftTakes(
   return peerLines.filter((l) => l.batchKey && keys.has(`${l.productId}|${l.batchKey}`));
 }
 
+/**
+ * Correction (D139, D142, D172): the product/batches the corrected sheet takes more from than
+ * before (net issued − returned). A lower take, such as a new ফেরত, only adds stock and is not
+ * checked; ড্যামেজ / commission / দর-only edits change no net.
+ */
+export function increasedStockTakes(
+  before: readonly DraftStockTake[],
+  after: readonly DraftStockTake[],
+): StockCoverTouch[] {
+  const rises = new Map<string, { touch: StockCoverTouch; net: ReturnType<typeof toDecimal> }>();
+  const add = (line: DraftStockTake, sign: 1 | -1) => {
+    const key = `${line.productId}|${line.batchKey}`;
+    const net = toDecimal(line.issued).sub(toDecimal(line.returned)).mul(sign);
+    const prev = rises.get(key);
+    rises.set(key, {
+      touch: {
+        productId: line.productId,
+        ...(line.batchKey ? { batchKey: line.batchKey } : {}),
+      },
+      net: prev ? prev.net.add(net) : net,
+    });
+  };
+  for (const line of before) add(line, -1);
+  for (const line of after) add(line, 1);
+  return [...rises.values()].filter((r) => r.net.gt(0)).map((r) => r.touch);
+}
+
 type LedgerDay = {
   date: string;
   products: readonly {

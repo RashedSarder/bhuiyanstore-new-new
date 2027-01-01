@@ -87,7 +87,12 @@ import { insertShop } from "./shop-rows";
 import { packOn } from "./products";
 
 const isZero = (amount: string) => toDecimal(amount).isZero();
-import { ensureDraftSalesCover, ensureStockCovers, type StockCoverTouch } from "./stock-guard";
+import {
+  ensureDraftSalesCover,
+  ensureStockCovers,
+  increasedStockTakes,
+  type StockCoverTouch,
+} from "./stock-guard";
 import {
   batchForPrices,
   batchOf,
@@ -1267,7 +1272,7 @@ export async function saveDsrDayIn(
   if (corrected) {
     const draft = await loadDsrDay(tx, companyId, id);
     await moveDsrDay(tx, ctx, access, draft, "posted");
-    // Only re-check stock for lines whose qty (সামারি/ফেরত/ড্যামেজ) actually changed.
+    // Only re-check stock for batches the correction takes more from (D172: never for a ফেরত).
     await ensureStockCovers(tx, access, request.date, stockQtyTouches(corrected, draft));
   }
   await recordAudit(tx, ctx, {
@@ -1381,37 +1386,16 @@ function lineStockKey(line: { dsrStaffId: string; productId: string; batchKey: s
   return `${line.dsrStaffId}|${line.productId}|${line.batchKey}`;
 }
 
-/**
- * Correction: only products/batches whose সামারি / ফেরত (saleable take) changed. ড্যামেজ /
- * commission / দর-only edits do not re-check stock — damage does not leave saleable godown
- * stock (D142; amends D139).
- */
+/** Correction: the batches the sheet now takes more from (`increasedStockTakes`). */
 function stockQtyTouches(before: DsrRow, after: DsrRow): StockCoverTouch[] {
-  const beforeMap = new Map(before.lines.map((l) => [lineStockKey(l), l]));
-  const afterMap = new Map(after.lines.map((l) => [lineStockKey(l), l]));
-  const keys = new Set([...beforeMap.keys(), ...afterMap.keys()]);
-  const touches: StockCoverTouch[] = [];
-  const seen = new Set<string>();
-  for (const key of keys) {
-    const prev = beforeMap.get(key);
-    const next = afterMap.get(key);
-    const sameSaleableQty =
-      prev &&
-      next &&
-      toDecimal(plain(prev.issued)).eq(toDecimal(plain(next.issued))) &&
-      toDecimal(plain(prev.returned)).eq(toDecimal(plain(next.returned)));
-    if (sameSaleableQty) continue;
-    const line = next ?? prev;
-    if (!line) continue;
-    const touchKey = `${line.productId}|${line.batchKey}`;
-    if (seen.has(touchKey)) continue;
-    seen.add(touchKey);
-    touches.push({
-      productId: line.productId,
-      ...(line.batchKey ? { batchKey: line.batchKey } : {}),
-    });
-  }
-  return touches;
+  const takes = (row: DsrRow) =>
+    row.lines.map((l) => ({
+      productId: l.productId,
+      batchKey: l.batchKey,
+      issued: plain(l.issued),
+      returned: plain(l.returned),
+    }));
+  return increasedStockTakes(takes(before), takes(after));
 }
 
 /** D112 / D135: after হাতে জমা, only Super Admin may change the sheet (always, even when approved). */

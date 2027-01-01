@@ -1,0 +1,24 @@
+id: 2027-01-01-empty-batch-return-allowed
+reason: >-
+  Owner 2027-01-01: once the সামারি empties a batch, the DSR's ফেরত could not be entered. A return
+  puts stock back, so it must be allowed on an empty batch (D172; amends D34/D138/D139/D142).
+  A return that comes on a later day goes into the batch running then.
+owners: [apps/web, application, i18n, docs]
+changes:
+  - >-
+    apps/web dsr-sheet-entry — ফিরত batch list includes empty batches and the DSR's own sheet
+    batches (default: last issued); empty-batch row edit keeps ফেরত open; batchOverdrawn replaces
+    the plain below-zero check
+  - packages/application stock-guard increasedStockTakes — correction re-checks only rising takes
+  - packages/i18n dsr.sheet.batchGoneToast
+  - docs/decisions.md D172; implementation-status
+affectedActionIds: [sale.create, sale.post]
+financialImpact: >-
+  No formula change. Returns that were refused can now be saved; they raise stock and lower the
+  sale by the existing rules.
+backfill: none
+tests:
+  - apps/web features/daily/return-empty-batch.test.ts
+  - packages/application stock-guard.test.ts
+rollout: deploy
+recovery: revert commit

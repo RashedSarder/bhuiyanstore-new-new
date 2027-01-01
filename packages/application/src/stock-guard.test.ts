@@ -3,7 +3,29 @@ import {
   competingPeerDraftTakes,
   draftStockShortages,
   draftStockTakes,
+  increasedStockTakes,
 } from "./stock-guard";
+
+describe("correction stock touches (D172)", () => {
+  const line = (batchKey: string, issued: string, returned: string) => ({
+    productId: "p1",
+    batchKey,
+    issued,
+    returned,
+  });
+
+  it("does not check a batch that only gets a return", () => {
+    expect(increasedStockTakes([line("b1", "100", "0")], [line("b1", "100", "5")])).toEqual([]);
+    expect(increasedStockTakes([], [line("b1", "0", "5")])).toEqual([]);
+  });
+
+  it("checks a batch when more is issued, or a return is lowered or removed", () => {
+    const b1 = [{ productId: "p1", batchKey: "b1" }];
+    expect(increasedStockTakes([line("b1", "100", "0")], [line("b1", "101", "0")])).toEqual(b1);
+    expect(increasedStockTakes([line("b1", "100", "5")], [line("b1", "100", "4")])).toEqual(b1);
+    expect(increasedStockTakes([line("b1", "0", "5")], [])).toEqual(b1);
+  });
+});
 
 describe("draft stock guard (D136)", () => {
   it("nets issued − returned per product and batch", () => {
